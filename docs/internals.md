@@ -259,6 +259,15 @@ neighbors overlap by one pixel.
   or the wait would move into play.
 - `patches/source2024_textures.c` makes pages of letters, new textures and the
   search for known drawing states fast. They happen in the middle of play.
+- The campaign saves by itself at every checkpoint, in the middle of play.
+  `patches/source2024_saves.c` writes plain fields itself. `patches/source2024_ground.c`
+  finds the parts of uneven ground that a shadow or mark touches. Built with
+  `make app CC="clang -DCHECK_PATCHES"` (after removing their objects), both also run
+  the game's code and report any difference in the log.
+- Source asks all through a frame how many pixels of each glowing light are
+  visible. `src/gl_special.c` fetches these answers together at the start of a
+  frame, for the frame before last and older. Until then the game hears "not ready"
+  and goes on with the last count.
 - A demo loads a model when it is first seen, a real map before it starts. So a
   part of the slow frames in a demo does not exist in play.
 - This build runs a script's `wait` commands at once. Steps that need time must

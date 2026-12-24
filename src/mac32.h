@@ -13,6 +13,7 @@ typedef uint32_t g32;	// a guest (32-bit) address
 
 void die(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 extern int verbose;
+extern uint32_t frames_shown;
 void frame_shown(void);		// frames.c: counts it, with MAC32_FRAMESTATS
 enum { CS16 = 1, HALF_LIFE = 2 };
 extern int playing_goldsrc;	// one of these two, or 0: turns on what is made for them

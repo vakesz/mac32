@@ -163,8 +163,12 @@ static int64_t *binding_known(GLenum target)
 	default: return NULL;
 	}
 }
+static int pendings;			// occlusion queries, see below
+static uint32_t fetched_in;		// the frame of the last fetch
+static void fetch_queries(void);
 void gl_buffer_bound(GLenum target, GLuint buf)
 {
+	if (pendings && fetched_in != frames_shown) fetch_queries();	// a frame begins
 	int64_t *b = binding_known(target);
 	if (b) *b = buf;
 }
@@ -229,8 +233,12 @@ static void t_glDeleteBuffersARB(uint32_t *args, struct hres *r)
 	forget_buffers((GLsizei)A(0), G2H(A(1)));
 	glDeleteBuffersARB((GLsizei)A(0), G2H(A(1)));
 }
-// Making a name waits for OpenGL's own thread, a stall when a game makes buffers
-// while it draws. Names are free, so many are made at once and handed out.
+// Making a name waits for OpenGL's own thread, a stall when a game makes buffers or
+// occlusion queries while it draws. Names are free, so many are made at once and
+// handed out. The first queries are made with the first buffers, before play.
+static GLuint queries[1024];
+static int queries_left;
+static void more_queries(void) { glGenQueries(1024, queries); queries_left = 1024; }
 static void t_glGenBuffers(uint32_t *args, struct hres *r)
 {
 	(void)r;
@@ -240,9 +248,112 @@ static void t_glGenBuffers(uint32_t *args, struct hres *r)
 	GLuint *names = G2H(A(1));
 	if (n < 0 || n > 64 || !binding_known(GL_ARRAY_BUFFER)) { glGenBuffers(n, names); return; }
 	for (int i = 0; i < n; i++) {
-		if (!left) { glGenBuffers(1024, ready); left = 1024; }
+		if (!left) {
+			glGenBuffers(1024, ready);
+			left = 1024;
+			if (!queries_left) more_queries();
+		}
 		names[i] = ready[1024 - left--];
 	}
+}
+static void t_glGenQueries(uint32_t *args, struct hres *r)
+{
+	(void)r;
+	int n = (int)A(0);
+	GLuint *names = G2H(A(1));
+	if (n < 0 || n > 64 || !binding_known(GL_ARRAY_BUFFER)) { glGenQueries(n, names); return; }
+	for (int i = 0; i < n; i++) {
+		if (!queries_left) more_queries();
+		names[i] = queries[1024 - queries_left--];
+	}
+}
+// ---- occlusion queries: how many pixels of this were visible? -------------------
+// Source asks OpenGL for the answers of the last three frames, for every light with
+// a glow, all through the frame. Every such question first waits until OpenGL's own
+// thread has caught up, a third of the drawing thread's time and up to 17 ms at
+// once. So all answers are fetched together at the start of a frame, when that thread
+// has little to do, for the queries of the frame before last and older. Until then
+// the game hears "not ready yet", which it expects: it goes on with the last count.
+enum { QUERY_MAX = 1 << 16, PENDING_MAX = 4096, PATIENCE = 32 };
+static struct { uint8_t state; uint8_t asked; uint32_t frame; GLuint count; } query[QUERY_MAX];
+enum { UNKNOWN, PENDING, READY };
+static GLuint pending[PENDING_MAX];		// in the order they were drawn
+static GLuint drawing_query;
+
+static void fetch_queries(void)
+{
+	int kept = 0, old = 0;
+	GLint is = 0;
+	fetched_in = frames_shown;
+	while (old < pendings && frames_shown - query[pending[old]].frame >= 2) old++;
+	// when the last of them is ready, so are those before it
+	if (old) glGetQueryObjectivARB(pending[old - 1], GL_QUERY_RESULT_AVAILABLE_ARB, &is);
+	for (int all = is, i = 0; i < old; i++) {
+		if (!all) glGetQueryObjectivARB(pending[i], GL_QUERY_RESULT_AVAILABLE_ARB, &is);
+		if (!is) { old = i; break; }
+		glGetQueryObjectuivARB(pending[i], GL_QUERY_RESULT_ARB, &query[pending[i]].count);
+		query[pending[i]].state = READY;
+	}
+	for (int i = old; i < pendings; i++) pending[kept++] = pending[i];
+	pendings = kept;
+}
+static void forget_query(GLuint q)
+{
+	if (q >= QUERY_MAX || !query[q].state) return;
+	if (query[q].state == PENDING)
+		for (int i = 0; i < pendings; i++)
+			if (pending[i] == q) { memmove(pending + i, pending + i + 1, (size_t)(--pendings - i) * sizeof *pending); break; }
+	query[q].state = UNKNOWN;
+}
+static void t_glBeginQuery(uint32_t *args, struct hres *r)
+{
+	(void)r;
+	drawing_query = A(0) == GL_SAMPLES_PASSED ? A(1) : 0;
+	forget_query(A(1));
+	glBeginQueryARB(A(0), A(1));
+}
+static void t_glEndQuery(uint32_t *args, struct hres *r)
+{
+	(void)r;
+	GLuint q = drawing_query;
+	glEndQueryARB(A(0));
+	drawing_query = 0;
+	if (A(0) != GL_SAMPLES_PASSED || !q || q >= QUERY_MAX || pendings == PENDING_MAX || !binding_known(GL_ARRAY_BUFFER)) return;
+	query[q].state = PENDING;
+	query[q].asked = 0;
+	query[q].frame = frames_shown;
+	pending[pendings++] = q;
+}
+static void t_glDeleteQueries(uint32_t *args, struct hres *r)
+{
+	(void)r;
+	for (int i = 0; i < (int)A(0); i++) forget_query(((GLuint *)G2H(A(1)))[i]);
+	glDeleteQueriesARB((GLsizei)A(0), G2H(A(1)));
+}
+// 1: answered here
+static int query_answer(GLuint q, GLenum what, uint32_t *to)
+{
+	if (q >= QUERY_MAX || !query[q].state || !binding_known(GL_ARRAY_BUFFER)) return 0;
+	if (what == GL_QUERY_RESULT_AVAILABLE_ARB) {
+		if (query[q].state == PENDING && fetched_in != frames_shown) fetch_queries();
+		// a program that waits in a loop gets OpenGL's own answer
+		if (query[q].state == PENDING && ++query[q].asked > PATIENCE) { forget_query(q); return 0; }
+		*to = query[q].state == READY;
+		return 1;
+	}
+	if (what != GL_QUERY_RESULT_ARB || query[q].state != READY) return 0;
+	*to = query[q].count;
+	return 1;
+}
+static void t_glGetQueryObjectiv(uint32_t *args, struct hres *r)
+{
+	(void)r;
+	if (!query_answer(A(0), A(1), G2H(A(2)))) glGetQueryObjectivARB(A(0), A(1), G2H(A(2)));
+}
+static void t_glGetQueryObjectuiv(uint32_t *args, struct hres *r)
+{
+	(void)r;
+	if (!query_answer(A(0), A(1), G2H(A(2)))) glGetQueryObjectuivARB(A(0), A(1), G2H(A(2)));
 }
 static g32 shadow_map(GLenum target, void *host, uint32_t off, uint32_t size, int read, int write, int explicit_flush)
 {
@@ -357,6 +468,12 @@ static struct hfn gls[] = {
 	R("_glBufferParameteriAPPLE", t_glBufferParameteriAPPLE), R("_glBindVertexArrayAPPLE", t_glBindVertexArrayAPPLE),
 	R("_glUnmapBuffer", t_glUnmapBuffer), R("_glUnmapBufferARB", t_glUnmapBuffer),
 	R("_glGenBuffers", t_glGenBuffers), R("_glGenBuffersARB", t_glGenBuffers),
+	R("_glGenQueries", t_glGenQueries), R("_glGenQueriesARB", t_glGenQueries),
+	R("_glBeginQuery", t_glBeginQuery), R("_glBeginQueryARB", t_glBeginQuery),
+	R("_glEndQuery", t_glEndQuery), R("_glEndQueryARB", t_glEndQuery),
+	R("_glDeleteQueries", t_glDeleteQueries), R("_glDeleteQueriesARB", t_glDeleteQueries),
+	R("_glGetQueryObjectiv", t_glGetQueryObjectiv), R("_glGetQueryObjectivARB", t_glGetQueryObjectiv),
+	R("_glGetQueryObjectuiv", t_glGetQueryObjectuiv), R("_glGetQueryObjectuivARB", t_glGetQueryObjectuiv),
 	R("_glDeleteBuffers", t_glDeleteBuffers), R("_glDeleteBuffersARB", t_glDeleteBuffersARB),
 	R("_glGetBufferPointerv", t_glGetBufferPointerv), R("_glGetBufferPointervARB", t_glGetBufferPointerv),
 };

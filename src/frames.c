@@ -8,8 +8,10 @@
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 static int compare(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
 
+uint32_t frames_shown;
 void frame_shown(void)
 {
+	frames_shown++;
 	static int on = -1;
 	static double last, started, frames[8192];
 	static unsigned count, written;
