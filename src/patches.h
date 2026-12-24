@@ -19,4 +19,7 @@ int patch_sincos(g32 start, uint32_t size);	// faster fsincos in this code (sinc
 // replace the function named fn (local symbols too) with a jump to host code
 int patch_jump(struct image *img, const char *fn, struct hfn *h);
 void goldsrc_hulls_ready(g32 model, g32 header);	// goldsrc_hulls.c: a model of a level being loaded
+// the same for a function whose code starts with push ebp / mov ebp, esp /
+// push ebx / push edi; returns a way to call it as it was, or 0
+g32 patch_take_over(struct image *img, const char *fn, struct hfn *h);
 int goldsrc_patch_background_scale(g32 at, const uint8_t call[5]);

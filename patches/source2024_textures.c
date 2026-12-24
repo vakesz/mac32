@@ -12,32 +12,11 @@
 #include "../src/patches.h"
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
 
 #define U8(a) (*(uint8_t *)G2H(a))
 #define U16(a) (*(uint16_t *)G2H(a))
 #define U32(a) (*(uint32_t *)G2H(a))
 #define METHOD(obj, off) U32(U32(obj) + (off))
-
-// Take over fn, whose code starts with push ebp / mov ebp, esp / push ebx /
-// push edi, and return a way to call it as it was.
-static g32 take_over(struct image *img, const char *fn, struct hfn *h)
-{
-	static const uint8_t start[5] = { 0x55, 0x89, 0xe5, 0x53, 0x57 };
-	static g32 page;
-	static uint32_t used;
-	g32 at = macho_local_sym(img, fn);
-	if (!at || memcmp(G2H(at), start, sizeof start)) return 0;
-	if (!page) page = low_pages(4096, PROT_READ | PROT_WRITE | PROT_EXEC);
-	g32 was = page + used;
-	used += 16;
-	uint8_t *p = G2H(was);
-	int32_t rel = (int32_t)(at - was - 5);
-	memcpy(p, start, sizeof start);
-	p[5] = 0xe9;					// jmp to the rest
-	memcpy(p + 6, &rel, 4);
-	return patch_jump(img, fn, h) ? was : 0;
-}
 
 // ---- pictures: IVTFTexture, by the slots of its vtable ----------------------
 enum {
@@ -111,12 +90,12 @@ static struct hfn h_checkerboard = R("CCheckerboardTexture::RegenerateTextureBit
 
 static int apply_checkerboard(struct image *img)
 {
-	checkerboard_was = take_over(img, "__ZN20CCheckerboardTexture21RegenerateTextureBitsEP8ITextureP11IVTFTextureP6Rect_t", &h_checkerboard);
+	checkerboard_was = patch_take_over(img, "__ZN20CCheckerboardTexture21RegenerateTextureBitsEP8ITextureP11IVTFTextureP6Rect_t", &h_checkerboard);
 	return checkerboard_was != 0;
 }
 static int apply_font_page(struct image *img)
 {
-	font_was = take_over(img, "__ZN17CFontTextureRegen21RegenerateTextureBitsEP8ITextureP11IVTFTextureP6Rect_t", &h_font_page);
+	font_was = patch_take_over(img, "__ZN17CFontTextureRegen21RegenerateTextureBitsEP8ITextureP11IVTFTextureP6Rect_t", &h_font_page);
 	return font_was != 0;
 }
 
@@ -215,7 +194,7 @@ static struct hfn h_list = R("CTransitionTable::FindIdenticalTransitionList (mac
 
 static int apply_list(struct image *img)
 {
-	list_was = take_over(img, "__ZNK16CTransitionTable27FindIdenticalTransitionListEjtj", &h_list);
+	list_was = patch_take_over(img, "__ZNK16CTransitionTable27FindIdenticalTransitionListEjtj", &h_list);
 	return list_was != 0;
 }
 
