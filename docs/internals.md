@@ -286,6 +286,10 @@ neighbors overlap by one pixel.
   thread, so `src/gl_special.c` remembers what is bound, how large it is and how
   written ranges are told, and only maps. Do not send the data with
   `glBufferSubData` instead: that is far slower.
+- A buffer that is mapped often gets a second address below 4 GB for its own memory. The
+  calls that map it, tell ranges and unmap it are then answered in 32-bit code
+  (`gl_map_stub`). That needs a Mac whose processor and graphics share their memory;
+  `near_test` tries it out before the first use, and otherwise each mapping is real.
 - A pair of shaders is linked when it is first drawn with, which takes up to
   tens of milliseconds. At its start Source links the pairs listed in
   `glbaseshaders_osx.cfg` (meant to ship with a game, but these have none) and in
@@ -352,6 +356,8 @@ neighbors overlap by one pixel.
   `patches/source_fonts.c` does the same for the search for each drawn character, also
   in Counter-Strike: Source.
 - More worker threads than its own three (`-threads`) make the slowest frames slower.
+- `patches/source_light_maps.c` (also in Counter-Strike: Source) keeps the copy of a light
+  map that changes, which the game would fetch back from OpenGL for each change.
 - `patches/tf2_textures.c` leaves out clearing the memory of a texture that is
   overwritten right after.
 - Its options for more threads (`r_threaded_renderables`, `snd_mix_async` and

@@ -84,6 +84,7 @@ g32 gfile_new(FILE *h);
 
 // Optional guest-side immediate-mode command buffer.
 g32 gl_batch_stub(const char *name, g32 fallback);
+g32 gl_map_stub(const char *name, g32 host);	// gl_special.c
 void gl_batch_before(const char *name);
 enum { GL_LEAVES_QUEUE = 16, GL_NO_CTX_CHANGE = 64 };		// in gl_class
 int gl_batch_queue_upload(const uint32_t *args);		// glTexSubImage2D goes into the queue, or 0
