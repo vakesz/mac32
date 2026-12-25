@@ -311,9 +311,20 @@ void print_recent_calls(void)
 // context the program last made current. It is kept alive: Source deletes its
 // textures after its context when it quits.
 void *gl_last_context;
+// A thread that draws is as urgent as the one that takes the player's input. A thread
+// the program made is less so by default, and Apple's OpenGL thread takes the class of
+// the one it works for: Source's drawing thread then holds up the whole frame.
+static void draws_frames(void)
+{
+	static _Thread_local int done;
+	if (done) return;
+	done = 1;
+	pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+}
 void gl_made_current(void *context)
 {
 	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+	if (context) draws_frames();
 	if (!context || context == gl_last_context) return;
 	pthread_mutex_lock(&lock);
 	void *before = gl_last_context;
