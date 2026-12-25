@@ -207,6 +207,40 @@ static void t_client(uint32_t *args, struct hres *r) { write_fields(&client, arg
 static struct hfn h_server = R("CSave::WriteFields (mac32 patch, server)", t_server),
 		  h_client = R("CSave::WriteFields (mac32 patch, client)", t_client);
 
+// CStringRegistry::GetStringText(this, number): the name that has this number. An
+// NPC is saved with the names of its conditions, and the game goes through all
+// names for each. Here the place is remembered, and looked at before it is used.
+// this: +0 the tree: +4 its nodes (+8 name, +0xc number), +8 room for how many, +0x12 how many
+static g32 string_text;
+static void t_string_text(uint32_t *args, struct hres *r)
+{
+	enum { NODES = 4, ROOM = 8, TOTAL = 0x12, TEXT = 8, NUMBER = 0xc, NODE_SIZE = 16 };
+	static struct { g32 tree, text; uint32_t number, total, node; } seen[1024];
+	const g32 tree = U32(A(0)), nodes = U32(tree + NODES);
+	const uint32_t number = A(1), total = U16(tree + TOTAL), room = U32(tree + ROOM), i = (number ^ tree >> 4) & 1023;
+	if (seen[i].tree == tree && seen[i].number == number && seen[i].total == total && seen[i].node < room) {
+		const g32 node = nodes + NODE_SIZE * seen[i].node;
+		if (U32(node + NUMBER) == number && U32(node + TEXT) == seen[i].text) {
+#ifdef CHECK_PATCHES
+			static int n, bad;
+			bad += (g32)gcall(string_text, 2, A(0), number) != seen[i].text;
+			if (!(++n % 500)) fprintf(stderr, "[check] names of numbers %d, different %d\n", n, bad);
+#endif
+			RET(seen[i].text);
+			return;
+		}
+	}
+	const g32 text = gcall(string_text, 2, A(0), number);
+	seen[i].tree = 0;
+	for (uint32_t k = 0; text && k < room; k++) {
+		if (U32(nodes + NODE_SIZE * k + NUMBER) != number || U32(nodes + NODE_SIZE * k + TEXT) != text) continue;
+		seen[i].tree = tree, seen[i].text = text, seen[i].number = number, seen[i].total = total, seen[i].node = k;
+		break;
+	}
+	RET(text);
+}
+static struct hfn h_string_text = R("CStringRegistry::GetStringText (mac32 patch)", t_string_text);
+
 static int apply(struct image *img, struct saves *s, struct hfn *h)
 {
 	// ShouldSaveField reads the sizes of the kinds: call the next line, pop ebx,
@@ -225,7 +259,12 @@ static int apply(struct image *img, struct saves *s, struct hfn *h)
 	s->write_fields = patch_take_over(img, "__ZN5CSave11WriteFieldsEPKcPKvP9datamap_tP17typedescription_ti", h);
 	return s->write_fields != 0;
 }
-static int apply_server(struct image *img) { return apply(img, &server, &h_server); }
+static int apply_server(struct image *img)
+{
+	if (!apply(img, &server, &h_server)) return 0;
+	string_text = patch_take_over(img, "__ZN15CStringRegistry13GetStringTextEi", &h_string_text);
+	return string_text != 0;
+}
 static int apply_client(struct image *img) { return apply(img, &client, &h_client); }
 
 #define SAVES(name, file, hash, title, how) \
