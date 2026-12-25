@@ -131,6 +131,14 @@ those marked `tested_games` only in the games they name, Counter-Strike 1.6 or
 Half-Life or both, not in other mods, which share the engine.
 `src/patches.c` lists them in the order they must be applied.
 
+- **Video settings** (`patches/goldsrc_video.c`): fullscreen is always the
+  desktop's own resolution. The engine draws at the chosen one off screen and
+  scales the picture. Low video quality turned that scaling off; it now only goes
+  without multisampling and anisotropic textures.
+- **Restart** (`patches/goldsrc_restart.c`): new video settings make the game
+  restart, for which `hl_osx` closes the engine's library and opens it again. As
+  `dlclose` unloads nothing, `restart_program` (`src/main.c`) runs Mac32 again in
+  the same process instead, with the command line `hl_osx` made for the next run.
 - **Drawing** (`src/gl_batch.c`): immediate-mode calls are recorded by 32-bit
   code and replayed in groups. State changes that change nothing are left out,
   walls that follow each other become one draw, and so do letters and particles.

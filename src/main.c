@@ -7,6 +7,9 @@
 #include <string.h>
 #include <stdarg.h>
 #include <unistd.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <limits.h>
 #include <time.h>
 #include <sys/mman.h>
@@ -178,6 +181,45 @@ static int goldsrc_game(int n, char **v)
 }
 extern int mac32_fast_present __attribute__((weak_import));	// present.c, a library of its own
 
+static char **own_args;		// as this run got them: Mac32's options, the program, its arguments
+static int own_options;		// how many come before the program's arguments
+
+// see patches.h
+void restart_program(const char *command_line)
+{
+	char self[PATH_MAX];
+	uint32_t size = sizeof self;
+	if (_NSGetExecutablePath(self, &size)) die("cannot find own path");
+	char *text = strdup(command_line), *to = text;
+	char **v = calloc((size_t)own_options + strlen(text) + 2, sizeof *v);
+	if (!text || !v) die("no memory to start again");
+	for (int k = 0; k < own_options; k++) v[k] = own_args[k];
+	int n = own_options - 1;	// its first word stands for the program, which own_args names
+	for (const char *from = text; *from;) {
+		while (*from == ' ') from++;
+		if (!*from) break;
+		char *word = to;
+		int quoted = 0;
+		for (; *from && (quoted || *from != ' '); from++) {
+			if (*from == '"') quoted = !quoted;
+			else *to++ = *from;
+		}
+		if (*from) from++;		// before the end mark, which may land on it
+		*to++ = 0;
+		if (n >= own_options) v[n] = word;
+		n++;
+	}
+	fprintf(stderr, "[mac32] starting again: %s\n", command_line);
+	fflush(NULL);
+	// what stays open and blocked would reach the new run
+	for (int fd = getdtablesize() - 1; fd > 2; fd--) fcntl(fd, F_SETFD, FD_CLOEXEC);
+	sigset_t none;
+	sigemptyset(&none);
+	sigprocmask(SIG_SETMASK, &none, NULL);
+	execv(self, v);
+	die("cannot start again: %s", strerror(errno));
+}
+
 int main(int argc, char **argv)
 {
 	int i = 1;
@@ -275,6 +317,11 @@ int main(int argc, char **argv)
 		fprintf(stderr, "[mac32] %d unresolved imports\n", unresolved_count);
 		return 0;
 	}
+	own_options = i + 1;
+	own_args = calloc((size_t)argc + 1, sizeof *own_args);
+	if (!own_args) die("no memory");
+	memcpy(own_args, argv, (size_t)argc * sizeof *own_args);
+
 	if (i >= argc) die("usage: mac32 [-v] [--trace names] [-L dir] program-or-App.app [args...]");
 
 	// an .app bundle: run its CFBundleExecutable, look for libraries in its

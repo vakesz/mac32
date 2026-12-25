@@ -37,6 +37,24 @@ static void setup_modes(uint32_t *args, struct hres *r)
  r->rax=0;
 }
 static struct hfn setup = R("mac32_goldsrc_video_modes",setup_modes);
+// The picture is drawn at the chosen resolution off screen and then scaled to the
+// screen. "Low video quality" turns that off and has the display itself switch
+// to the resolution, which desktop fullscreen does not do: the game was a small
+// picture in the corner. So low quality keeps the scaling and only goes without
+// multisampling, as it does without anisotropic textures.
+static int keep_scaled_picture(struct image *img)
+{
+ g32 fn=macho_local_sym(img,"_GL_SetMode");
+ if(!fn)return 0;
+ uint8_t *p=G2H(fn+0x9d);
+ // testl %eax, %eax; jle over the next; movl $0, bDoScaledFBO
+ static const uint8_t old[]={0x85,0xc0,0x7e,0x0a,0xc7,0x87,0x46,0xc4,0x0c,0x00,0,0,0,0};
+ // movb $1, the byte that -nomsaa sets; nop
+ static const uint8_t low[]={0xc6,0x87,0x36,0xc4,0x60,0x00,1,0x0f,0x1f,0x00};
+ if(memcmp(p,old,sizeof old))return 0;
+ memcpy(p+4,low,sizeof low);
+ return 1;
+}
 static int apply(struct image *img)
 {
  g32 fn=macho_local_sym(img,"__Z18SetupSDLVideoModesv");
@@ -66,9 +84,9 @@ static int apply(struct image *img)
    memcpy(call + 1, &rel, sizeof rel);
   }
  }
- return 1;
+ return keep_scaled_picture(img);
 }
 const struct guest_patch patch_goldsrc_video={
  .library="hw.dylib", .sha256="df2a9e439cd6bbd0110741336e96b97824c777e092e6c4cb8e6fce75c41fbd6a",
- .game="GoldSrc", .what="offers classic desktop-fullscreen resolutions and fixes startup and loading display", .apply=apply,
+ .game="GoldSrc", .what="offers classic desktop-fullscreen resolutions and fixes startup and loading display and low video quality", .apply=apply,
 };
