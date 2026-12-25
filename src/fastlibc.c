@@ -776,7 +776,7 @@ int fastlibc_test(void)
 			if (memcmp(&r, &want, 4) && !(r != r && want != want)) BAD("%s(%a, %a) is %a, not %a", k ? "fmaxf" : "fminf", fx, fy, r, want);
 		}
 	}
-	if (!sincos_test()) return 0;
+	if (!sincos_test() || !text_fix_test()) return 0;
 	g32 key = page, get = host_lookup("_pthread_getspecific"), set = host_lookup("_pthread_setspecific"), self = host_lookup("_pthread_self");
 	if ((g32)gcall(host_lookup("_pthread_key_create"), 2, key, 0)) BAD("no key");
 	uint32_t k = *(uint32_t *)G2H(key);

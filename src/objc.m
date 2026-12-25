@@ -597,6 +597,22 @@ static void cursor_rect(NSView *view, NSCursor *c)
 	follow_pointer();
 }
 
+// SDL has the cursor's rectangle made anew whenever the game sets the cursor, which
+// Counter-Strike: Source does in every frame. Then macOS sends three events and looks up
+// the window under the pointer, 1.5 ms in all. Nothing is to do while view would add the
+// very rectangle it has.
+static struct { NSView *view; NSCursor *cursor; float at[4]; } rect_there, rect_asked;
+static int rects_asked = -1;			// how many there would be; -1: they are added now
+static BOOL same_cursor_rect(NSView *view)
+{
+	if (view != rect_there.view || strcmp(object_getClassName(view), "SDLView")) return NO;
+	rects_asked = 0;
+	[view resetCursorRects];
+	const int n = rects_asked;
+	rects_asked = -1;
+	return n == 1 && rect_asked.view == view && rect_asked.cursor == rect_there.cursor && !memcmp(rect_asked.at, rect_there.at, sizeof rect_asked.at);
+}
+
 static void call_host(id target, Class super_cls, SEL hsel, const char *selname,
 		      const uint32_t *ga, struct hres *r, g32 sret)
 {
@@ -607,7 +623,19 @@ static void call_host(id target, Class super_cls, SEL hsel, const char *selname,
 		return;
 	}
 	if (!super_cls && pthread_main_np()) {
-		if (selname[0] == 'a' && !strcmp(selname, "addCursorRect:cursor:")) cursor_rect(target, objc_unwrap(ga[4]));
+		if (selname[0] == 'a' && !strcmp(selname, "addCursorRect:cursor:")) {
+			NSCursor *cursor = objc_unwrap(ga[4]);
+			if (rects_asked >= 0) {
+				rects_asked++, rect_asked.view = target, rect_asked.cursor = cursor, memcpy(rect_asked.at, ga, 16);
+				return;
+			}
+			cursor_rect(target, cursor);
+			[cursor retain], [rect_there.cursor release];
+			rect_there.view = target, rect_there.cursor = cursor, memcpy(rect_there.at, ga, 16);
+		}
+		if (selname[0] == 'p' && !strcmp(selname, "performSelectorOnMainThread:withObject:waitUntilDone:") &&
+		    ga[0] && !strcmp(G2H(ga[0]), "invalidateCursorRectsForView:") && same_cursor_rect(objc_unwrap(ga[1])))
+			return;
 		if (selname[0] == 'n' && target == NSApp && !strcmp(selname, "nextEventMatchingMask:untilDate:inMode:dequeue:")) {
 			NSEvent *e = [NSApp nextEventMatchingMask:ga[0] untilDate:objc_unwrap(ga[1]) inMode:objc_unwrap(ga[2]) dequeue:(ga[3] & 0xff) != 0];
 			if (clear_view && e) follow_pointer();

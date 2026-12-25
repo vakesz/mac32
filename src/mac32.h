@@ -109,6 +109,8 @@ void macho_run_initializers(struct image *img);
 g32 macho_sym(struct image *img, const char *name);	// exported symbol, 0 if none
 g32 macho_find_any(const char *name);
 uint32_t text_fix(g32 first, const uint8_t *starts, size_t nstarts, g32 text, uint32_t size);	// textfix.c
+void text_fix_stubs(g32 stubs, uint32_t size);
+int text_fix_test(void);
 g32 macho_local_sym(struct image *img, const char *name);
 const char *macho_path_of(struct image *img);
 struct image *macho_image_at(g32 a);		// the one that holds this address

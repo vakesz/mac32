@@ -483,6 +483,7 @@ static void direct_stubs(struct image *img)
 		p[0] = 0xe9, p[5] = 0x90;			// jmp target; nop
 		memcpy(p + 1, &rel, 4);
 	}
+	text_fix_stubs(stubs, size);
 }
 
 // ---- loading ----------------------------------------------------------------
