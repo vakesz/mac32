@@ -332,7 +332,7 @@ static int make_copies(struct image *img, const char *library, const struct func
 {
 	size_t length;
 	const uint8_t *file = macho_file_bytes(img, &length);		// __TEXT starts the file, and its code has no relocations
-	unsigned done = 0, refused = 0, x87 = 0, checks = 0, bytes = 0;
+	unsigned copied = 0, refused = 0, x87 = 0, checks = 0, bytes = 0;
 	for (size_t i = 0; i < count; i++) {
 		const struct function *f = &list[i];
 		struct x87sse_result r = { 0 };
@@ -340,14 +340,14 @@ static int make_copies(struct image *img, const char *library, const struct func
 		if (!fn) r.fail = "symbol not found";
 		else if (!file || f->at + (size_t)f->size > length) r.fail = "cannot read the original";
 		else if (translate(f, fn, file, &r) && x87sse_install(fn, r.entry)) {
-			done++, x87 += r.x87, checks += r.checks, bytes += r.bytes;
+			copied++, x87 += r.x87, checks += r.checks, bytes += r.bytes;
 			continue;
 		}
 		fprintf(stderr, "[x87exact] %s left alone: %s at +%#x\n", f->name, r.fail ? r.fail : "not installed", r.fail_at ? r.fail_at - fn : 0);
 		refused++;
 	}
-	fprintf(stderr, "[x87exact] %s: %u functions copied (%u x87 instructions, %u bytes, %u checks), %u refused\n", library, done, x87, bytes, checks, refused);
-	return done != 0;
+	fprintf(stderr, "[x87exact] %s: %u functions copied (%u x87 instructions, %u bytes, %u checks), %u refused\n", library, copied, x87, bytes, checks, refused);
+	return copied != 0;
 }
 
 static int apply_engine(struct image *img) { return make_copies(img, "hw.dylib", engine, sizeof engine / sizeof *engine); }

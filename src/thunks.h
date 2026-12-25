@@ -73,6 +73,11 @@ void thunks_qd_init(void);
 char *gvformat(const char *fmt, const uint32_t *ap, int *len);
 char *gvformat_objc(const char *fmt, const uint32_t *ap, int *len, const char *(*obj)(g32));
 
+// Around calls that Apple has marked as old. The games call them by name, and the
+// Mac's own versions still answer in the way the games expect.
+#define OLD_CALLS_BEGIN _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wdeprecated-declarations\"")
+#define OLD_CALLS_END _Pragma("clang diagnostic pop")
+
 // guest FILE objects (libc.c)
 FILE *gfile_host(g32 gf);
 g32 gfile_new(FILE *h);
@@ -90,7 +95,7 @@ void gl_batch_after(const struct hfn *h, const uint32_t *args, uint32_t result);
 
 int gl_state_cache_query(const struct hfn *h, const uint32_t *args, uint32_t *out);
 uint32_t gl_batch_draw_state(void);
-int gl_batch_test(struct image *img);
+int gl_batch_test(void);
 uint8_t gl_batch_class(const char *name);
 uint8_t gl_batch_tracked(const char *name);
 g32 gl_batch_vgui_text_stub(void);

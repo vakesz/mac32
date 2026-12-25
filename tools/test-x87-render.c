@@ -1335,12 +1335,12 @@ static void stub_gl(void)
 	}
 	*U(GL_LOG_POS) = GL_LOG + 16;
 
-	g32 engine = sym(&pm, "_gEngfuncs");		// what SetUp would copy
-	*U(engine + 0xd8) = IMPORTS + (g32)(i_time - i_sin);
-	*U(engine + 0xe4) = IMPORTS + (g32)(i_zero - i_sin);	// PM_PointContents
-	*U(engine + 0x60) = sym(&hw, "_AngleVectors");
-	*U(engine + 0x148) = TRIANGLES;
-	*U(engine + 0x150) = EVENTS;
+	g32 engfuncs = sym(&pm, "_gEngfuncs");		// what SetUp would copy
+	*U(engfuncs + 0xd8) = IMPORTS + (g32)(i_time - i_sin);
+	*U(engfuncs + 0xe4) = IMPORTS + (g32)(i_zero - i_sin);	// PM_PointContents
+	*U(engfuncs + 0x60) = sym(&hw, "_AngleVectors");
+	*U(engfuncs + 0x148) = TRIANGLES;
+	*U(engfuncs + 0x150) = EVENTS;
 	*U(TRIANGLES + 0x3c) = IMPORTS + (g32)(i_matrix - i_sin);
 	*U(EVENTS + 0x24) = *U(EVENTS + 0x38) = IMPORTS + (g32)(i_zero - i_sin);
 	*U(EVENTS + 0x3c) = IMPORTS + (g32)(i_trace - i_sin);

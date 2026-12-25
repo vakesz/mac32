@@ -8,8 +8,6 @@
 // objects go through NSInvocation using the host method's type signature,
 // converting between i386 and x86_64 layouts (CGFloat was float on i386,
 // NSInteger was int, BOOL was char, NSRect returns through a hidden pointer).
-// Old programs call these, so they are passed on for as long as macOS has them.
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -328,19 +326,19 @@ static void ret_h2g(const char *t, const void *v, struct hres *r, g32 sret)
 	t = skipq(t);
 	switch (*t) {
 	case 'v': return;
-	case 'c': r->rax = (uint32_t)(int32_t)*(int8_t *)v; return;
-	case 'C': r->rax = *(uint8_t *)v; return;
-	case 'B': r->rax = *(bool *)v; return;
-	case 's': r->rax = (uint32_t)(int32_t)*(int16_t *)v; return;
-	case 'S': r->rax = *(uint16_t *)v; return;
-	case 'i': case 'l': case 'I': case 'L': r->rax = *(uint32_t *)v; return;
-	case 'q': case 'Q': r->rax = *(uint64_t *)v; return;
-	case 'f': r->st0 = *(float *)v; r->flags |= F_ST0; return;
-	case 'd': r->st0 = *(double *)v; r->flags |= F_ST0; return;
-	case '@': case '#': r->rax = objc_wrap(*(id *)v); return;
-	case ':': { SEL s = *(SEL *)v; r->rax = s ? canon_sel(sel_getName(s), 0) : 0; return; }
-	case '*': { char *s = *(char **)v; r->rax = s ? guest_cstr(s) : 0; return; }
-	case '^': r->rax = hobj_wrap(*(void **)v); return;
+	case 'c': r->rax = (uint32_t)(int32_t)*(const int8_t *)v; return;
+	case 'C': r->rax = *(const uint8_t *)v; return;
+	case 'B': r->rax = *(const bool *)v; return;
+	case 's': r->rax = (uint32_t)(int32_t)*(const int16_t *)v; return;
+	case 'S': r->rax = *(const uint16_t *)v; return;
+	case 'i': case 'l': case 'I': case 'L': r->rax = *(const uint32_t *)v; return;
+	case 'q': case 'Q': r->rax = *(const uint64_t *)v; return;
+	case 'f': r->st0 = *(const float *)v; r->flags |= F_ST0; return;
+	case 'd': r->st0 = *(const double *)v; r->flags |= F_ST0; return;
+	case '@': case '#': r->rax = objc_wrap(*(const id *)v); return;
+	case ':': { SEL s = *(const SEL *)v; r->rax = s ? canon_sel(sel_getName(s), 0) : 0; return; }
+	case '*': { const char *s = *(const char *const *)v; r->rax = s ? guest_cstr(s) : 0; return; }
+	case '^': r->rax = hobj_wrap(*(void *const *)v); return;
 	case '{': {
 		const double *d = v;
 		float f[4];
@@ -366,7 +364,7 @@ static int is_block(g32 g);
 static id host_block_for(g32 gb);
 static void init_cfconst(g32 a) { cfconst_isa = a; }
 
-g32 hobj_wrap(void *h)
+g32 hobj_wrap(const void *h)
 {
 	if (!h) return 0;
 	pthread_mutex_lock(&lk);
@@ -380,6 +378,8 @@ g32 hobj_wrap(void *h)
 	pthread_mutex_unlock(&lk);
 	return g;
 }
+
+g32 hobj_give(const void *h) { return hobj_wrap(h); }
 
 // a handle whose first word is chosen by the caller (e.g. a C++ vtable pointer)
 g32 hobj_wrap_block(void *h, uint32_t size, g32 first_word)
@@ -670,7 +670,7 @@ static void call_host(id target, Class super_cls, SEL hsel, const char *selname,
 	inv.target = target;
 	inv.selector = hsel;
 	uint8_t buf[64];
-	g32 outp[16];
+	g32 outp[16] = {0};
 	id outv[16] = {nil};
 	NSUInteger n = sig.numberOfArguments;
 	for (NSUInteger i = 2; i < n && i < 16; i++) {
@@ -822,7 +822,9 @@ static int window_context(id target, const char *sel, const uint32_t *ga, struct
 {
 	if (!strcmp(sel, "graphicsContextWithWindow:")) {
 		NSWindow *w = objc_unwrap(ga[0]);
+		OLD_CALLS_BEGIN
 		NSGraphicsContext *c = [target graphicsContextWithWindow:w];
+		OLD_CALLS_END
 		if (!c && w) {
 			// macOS returns nil for this now: stand in with a 1x1 bitmap
 			// context kept with the window; images drawn into it are shown
@@ -997,7 +999,7 @@ static void msgsend(uint32_t *a, struct hres *r, int kind)
 		v[k++] = self;
 		v[k++] = gsel;
 		memcpy(&v[k], ga, 16 * 4);	// we do not know the count; extra words are harmless
-		double st0;
+		double st0 = 0;
 		r->rax = gcallv(imp, k + 16, v, kind == K_FPRET ? &st0 : NULL);
 		if (kind == K_FPRET) { r->st0 = st0; r->flags |= F_ST0; }
 		return;
@@ -1149,7 +1151,7 @@ static void forward_to_guest(id self, SEL _cmd, NSInvocation *inv)
 	case ':': *(SEL *)out = rax ? sel_registerName(G2H((g32)rax)) : NULL; break;
 	case '*': case '^': *(void **)out = rax ? G2H((g32)rax) : NULL; break;
 	case '{': {
-		float f[4];
+		float f[4] = {0};
 		double *d = (double *)out;
 		switch (struct_kind(rt)) {
 		case ST_RECT:
@@ -1723,12 +1725,12 @@ static id host_block_for(g32 gb)
 	if (!strchr("v@cCBiIlL", ret)) die("objc: block return type %c not bridged (%s)", ret, sig);
 	void *(^hb)(void *, void *, void *, void *) = ^void *(void *a0, void *a1, void *a2, void *a3) {
 		void *in[4] = { a0, a1, a2, a3 };
-		const char *at = bt.c;
+		const char *types = bt.c;
 		uint32_t v[5];
 		v[0] = b;
 		for (int i = 0; i < n; i++)
-			v[i + 1] = at[i] == '@' || at[i] == '#' ? objc_wrap((id)in[i])
-				 : at[i] == '*' || at[i] == '^' ? ((uintptr_t)in[i] < LOW_END ? (g32)(uintptr_t)in[i] : hobj_wrap(in[i]))
+			v[i + 1] = types[i] == '@' || types[i] == '#' ? objc_wrap((id)in[i])
+				 : types[i] == '*' || types[i] == '^' ? ((uintptr_t)in[i] < LOW_END ? (g32)(uintptr_t)in[i] : hobj_wrap(in[i]))
 				 : (uint32_t)(uintptr_t)in[i];
 		uint64_t rv = gcallv(U32(b + 12), n + 1, v, NULL);
 		if (ret == '@') return (void *)objc_unwrap((g32)rv);
@@ -1761,7 +1763,10 @@ static void t_dispatch_get_main_queue(uint32_t *args, struct hres *r) { (void)ar
 NSCONST(NSApplicationDidBecomeActiveNotification) NSCONST(NSApplicationDidHideNotification)
 NSCONST(NSApplicationDidUnhideNotification) NSCONST(NSApplicationWillUnhideNotification) NSCONST(NSBackingPropertyOldScaleFactorKey)
 NSCONST(NSCurrentLocaleDidChangeNotification) NSCONST(NSDeviceRGBColorSpace)
-NSCONST(NSFilenamesPboardType) NSCONST(NSStringPboardType) NSCONST(NSPasteboardTypeString) NSCONST(NSURLIsAliasFileKey)
+OLD_CALLS_BEGIN
+NSCONST(NSFilenamesPboardType) NSCONST(NSStringPboardType)
+OLD_CALLS_END
+NSCONST(NSPasteboardTypeString) NSCONST(NSURLIsAliasFileKey)
 NSCONST(NSWindowDidBecomeKeyNotification) NSCONST(NSWindowDidChangeBackingPropertiesNotification)
 NSCONST(NSWindowDidChangeScreenProfileNotification) NSCONST(NSWindowDidDeminiaturizeNotification)
 NSCONST(NSWindowDidEnterFullScreenNotification) NSCONST(NSWindowDidExitFullScreenNotification)

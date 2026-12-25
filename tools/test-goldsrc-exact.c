@@ -193,17 +193,17 @@ static unsigned axes_differ(unsigned n, g32 fn, unsigned *left)
 		g32 out[3];
 		for (uint32_t k = 0; k < 3; k++) out[k] = below(5) ? VECTORS + 0x40 + 0x10 * k : 0;
 		static const int order[3] = { 1, 0, 2 };
-		double arg[6];
+		double angle[6];
 		for (int k = 0; k < 3; k++) {
-			arg[2 * k] = arg[2 * k + 1] = (float)((long double)per_degree * F(VECTORS)[order[k]]);
-			D(sines + 0x80)[2 * k] = sin(arg[2 * k]), D(sines + 0x80)[2 * k + 1] = cos(arg[2 * k]);
+			angle[2 * k] = angle[2 * k + 1] = (float)((long double)per_degree * F(VECTORS)[order[k]]);
+			D(sines + 0x80)[2 * k] = sin(angle[2 * k]), D(sines + 0x80)[2 * k + 1] = cos(angle[2 * k]);
 		}
 		*U(sines) = sines + 8;
 		memset(G2H(VECTORS + 0x40), 0, 0x30);
 		run(fn, 4, (uint32_t[]){ VECTORS, out[0], out[1], out[2] }, NULL);
 		uint8_t want[0x30];
 		memcpy(want, G2H(VECTORS + 0x40), 0x30);
-		if (memcmp(arg, G2H(sines + 8), sizeof arg)) bad++;
+		if (memcmp(angle, G2H(sines + 8), sizeof angle)) bad++;
 		memset(G2H(VECTORS + 0x40), 0, 0x30);
 		uint32_t pointers[4] = { out[2], out[1], out[0], VECTORS };
 		memcpy(G2H(VECTORS + 0x80), pointers, sizeof pointers);
@@ -226,17 +226,17 @@ static unsigned client_axes_differ(unsigned n, g32 fn, unsigned *left)
 		g32 out[3];
 		for (uint32_t k = 0; k < 3; k++) out[k] = below(5) ? VECTORS + 0x40 + 0x10 * k : 0;
 		static const int order[3] = { 1, 0, 2 };
-		double arg[6];
+		double angle[6];
 		for (int k = 0; k < 3; k++) {
-			arg[2 * k] = arg[2 * k + 1] = (float)((long double)per_degree * F(VECTORS)[order[k]]);
-			D(sines + 0x80)[2 * k] = sin(arg[2 * k]), D(sines + 0x80)[2 * k + 1] = cos(arg[2 * k]);
+			angle[2 * k] = angle[2 * k + 1] = (float)((long double)per_degree * F(VECTORS)[order[k]]);
+			D(sines + 0x80)[2 * k] = sin(angle[2 * k]), D(sines + 0x80)[2 * k + 1] = cos(angle[2 * k]);
 		}
 		*U(sines) = sines + 8;
 		memset(G2H(VECTORS + 0x40), 0, 0x30);
 		run(fn, 4, (uint32_t[]){ VECTORS, out[0], out[1], out[2] }, NULL);
 		uint8_t want[0x30];
 		memcpy(want, G2H(VECTORS + 0x40), 0x30);
-		if (memcmp(arg, G2H(sines + 8), sizeof arg)) bad++;
+		if (memcmp(angle, G2H(sines + 8), sizeof angle)) bad++;
 		memset(G2H(VECTORS + 0x40), 0, 0x30);
 		if (!angle_vectors(VECTORS, out[0], out[1], out[2], per_degree)) ++*left;
 		else bad += memcmp(want, G2H(VECTORS + 0x40), 0x30) != 0;

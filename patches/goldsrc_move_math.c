@@ -108,14 +108,14 @@ static int install(struct image *img)
 	static const uint8_t vectors_begin[] = { 0x55, 0x89, 0xe5, 0x53, 0x57, 0x56, 0x83, 0xec, 0x5c, 0xe8, 0, 0, 0, 0, 0x58, 0x8b, 0x75, 0x10, 0x8b, 0x7d, 0x0c, 0x8b, 0x5d, 0x08, 0xdd, 0x80 };
 	static const uint8_t normalize_begin[] = { 0x8b, 0x44, 0x24, 0x04, 0xd9, 0x00, 0xd9, 0xc0, 0xd8, 0xc9 };
 	static const uint8_t velocity_begin[] = { 0x55, 0x89, 0xe5, 0x53, 0x57, 0x56, 0x83, 0xec, 0x2c, 0xe8, 0, 0, 0, 0, 0x5e };
-	enum { CONSTANT = 0x1a, PIC = 0x0e, VELOCITY_BASE = 0x8a1a0, PMOVE = 0x1661a8 };
+	enum { CONSTANT = 0x1a, PIC_AT = 0x0e, VELOCITY_BASE = 0x8a1a0, PMOVE_AT = 0x1661a8 };
 	if (memcmp(G2H(vectors), vectors_begin, sizeof vectors_begin) || memcmp(G2H(normalize), normalize_begin, sizeof normalize_begin)
 	    || memcmp(G2H(velocity), velocity_begin, sizeof velocity_begin)) return 0;
 	uint32_t constant;
 	memcpy(&constant, G2H(vectors + CONSTANT), 4);
-	memcpy(&per_degree, G2H(vectors + PIC + constant), 8);
+	memcpy(&per_degree, G2H(vectors + PIC_AT + constant), 8);
 	if (per_degree != 3.14159265358979323846 * 2 / 360) return 0;
-	g32 pmove = velocity - VELOCITY_BASE + PMOVE;
+	g32 pmove = velocity - VELOCITY_BASE + PMOVE_AT;
 
 	static struct hfn native_axes = R("mac32_client_angle_vectors", axes);
 	size_t size = (size_t)(moves_math_end - moves_math_start);

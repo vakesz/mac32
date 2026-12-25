@@ -100,7 +100,7 @@ static void *drive(void *arg)
 			fputs(" |", out);
 			for (int k = 0; small && k < WORDS; k++) {
 				const g32 a = ring[tail % RING].stack[k];
-				g32 o;
+				g32 o = 0;
 				const char *from = a > 0x1000 ? macho_addr_name(a, &o) : NULL;
 				if (!from || o < 5 || ((uint8_t *)G2H(a))[-5] != 0xe8) continue;
 				fprintf(out, " %s", from);

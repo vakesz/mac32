@@ -1,8 +1,6 @@
 // Calls from programs built for Mac OS X 10.4-10.6: the old crt1 start-up
 // hooks, global errno/tzname, gzip, CoreGraphics images, ColorSync and
 // assorted CoreServices calls (first case: OpenTTD 1.1).
-// Old programs call these, so they are passed on for as long as macOS has them.
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
 #import <QuartzCore/QuartzCore.h>
@@ -188,9 +186,11 @@ static CFURLRef w_CFURLCreateFromFileSystemRepresentation(void *a, const uint8_t
 	(void)a;
 	return CFURLCreateFromFileSystemRepresentation(NULL, p, n, (dir & 0xff) != 0);
 }
+OLD_CALLS_BEGIN
 static int w_CFURLGetFSRef(CFURLRef u, FSRef *ref) { return CFURLGetFSRef(u, ref); }
 static int w_FSRefMakePath(const FSRef *ref, uint8_t *p, uint32_t max) { return FSRefMakePath(ref, p, max); }
 static int w_FSCompareFSRefs(const FSRef *a, const FSRef *b) { return FSCompareFSRefs(a, b); }
+OLD_CALLS_END
 
 // ---- CoreGraphics images ----------------------------------------------------------------
 static CGImageRef w_CGBitmapContextCreateImage(CGContextRef c) { return CGBitmapContextCreateImage(c); }
@@ -481,16 +481,20 @@ static void t_catopen(uint32_t *args, struct hres *r) { (void)args; RET(0xffffff
 static void t_catgets(uint32_t *args, struct hres *r) { RET(A(3)); }	// the default string
 static void t_catclose(uint32_t *args, struct hres *r) { (void)args; RET(0); }
 
-static void init_cfprefs_app(g32 a) { U32(a) = hobj_wrap((void *)kCFPreferencesCurrentApplication); }
+static void init_cfprefs_app(g32 a) { U32(a) = hobj_wrap(kCFPreferencesCurrentApplication); }
 static void init_in6addr_any(g32 a) { memset(G2H(a), 0, 16); }
 static int w_inet_pton(int af, const char *s, void *d) { return inet_pton(af, s, d); }
 static void t_inet_ntop(uint32_t *args, struct hres *r) { RET(inet_ntop((int)A(0), G2H(A(1)), G2H(A(2)), A(3)) ? A(2) : 0); }
 static uint32_t w_if_nametoindex(const char *n) { return if_nametoindex(n); }
 static int w_socketpair(int d, int t, int p, int *sv) { return socketpair(d, t, p, sv); }
+OLD_CALLS_BEGIN
 static int w_sem_init(sem_t *s, int ps, uint32_t v) { return sem_init(s, ps, v); }
+OLD_CALLS_END
 static int w_sem_wait(sem_t *s) { return sem_wait(s); }
 static int w_sem_post(sem_t *s) { return sem_post(s); }
+OLD_CALLS_BEGIN
 static int w_sem_destroy(sem_t *s) { return sem_destroy(s); }
+OLD_CALLS_END
 static int w_poll(struct pollfd *f, uint32_t n, int t) { return poll(f, n, t); }
 static void t_setcancelstate(uint32_t *args, struct hres *r)
 {
@@ -517,7 +521,9 @@ static void t_lldiv(uint32_t *args, struct hres *r)	// 16-byte struct: through a
 }
 static const char *w_dirname(char *p) { return dirname(p); }
 static const char *w_basename(char *p) { return basename(p); }
+OLD_CALLS_BEGIN
 static int w_daemon(int a, int b) { return daemon(a, b); }
+OLD_CALLS_END
 static void t_backtrace(uint32_t *args, struct hres *r) { (void)args; RET(0); }	// no guest unwinder here
 static void t_vsprintf_chk(uint32_t *args, struct hres *r)	// (buf, flag, size, fmt, va)
 {
@@ -709,9 +715,11 @@ static void t_GetEventParameter(uint32_t *args, struct hres *r)
 	if (A(5)) U32(A(5)) = (uint32_t)n;
 	RET(rc);
 }
+OLD_CALLS_BEGIN
 static int w_GetFrontProcess(ProcessSerialNumber *p) { return GetFrontProcess(p); }
 static int w_SameProcess(const ProcessSerialNumber *a, const ProcessSerialNumber *b, Boolean *res) { return SameProcess(a, b, res); }
 static CFDictionaryRef w_ProcessInformationCopyDictionary(const ProcessSerialNumber *p, uint32_t m) { return ProcessInformationCopyDictionary(p, m); }
+OLD_CALLS_END
 static int w_SetEventParameter(EventRef e, uint32_t name, uint32_t type, uint32_t size, const void *data) { return SetEventParameter(e, name, type, size, data); }
 
 static struct hfn legacy_fns[] = {

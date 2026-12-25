@@ -416,7 +416,7 @@ static void do_rebase(struct image *img, const uint8_t *p, const uint8_t *end)
 static void do_bind(struct image *img, const uint8_t *p, const uint8_t *end, int lazy)
 {
 	int ord = 0, type = BIND_TYPE_POINTER, weak = 0;
-	const char *name = NULL;
+	const char *name = "";
 	int64_t addend = 0;
 	g32 addr = 0;
 	while (p < end) {

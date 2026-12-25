@@ -1,6 +1,7 @@
 # Host: x86_64 (runs under Rosetta), pinned above 4 GB so the guest owns the low 4 GB.
 CC = clang
-CFLAGS = -arch x86_64 -O1 -g -Wall -Wextra -DGL_SILENCE_DEPRECATION
+WARN = -Wall -Wextra -Wshadow -Wimplicit-fallthrough -Wconditional-uninitialized -Wcast-qual
+CFLAGS = -arch x86_64 -O1 -g $(WARN) -DGL_SILENCE_DEPRECATION
 LDFLAGS = -arch x86_64 -liconv -lz -lcurl -framework Foundation -framework AppKit -framework Carbon \
           -framework IOKit -framework OpenGL -framework ApplicationServices -framework ImageIO -framework CFNetwork -framework SystemConfiguration -framework CoreText -framework AudioToolbox -framework CoreAudio -framework OpenAL -framework CoreVideo -framework UniformTypeIdentifiers -framework Carbon -framework Security -framework QuartzCore -framework CoreMIDI -framework AudioUnit -Wl,-pagezero_size,0x1000 -Wl,-no_pie -Wl,-image_base,0x200000000 \
           -Wl,-segaddr,__RESERVE,0x1000 -Wl,-segprot,__RESERVE,rwx,---
@@ -15,14 +16,16 @@ all: mac32 guest app
 guest:
 	$(MAKE) -C guest
 
-# (the linker warns that -no_pie is deprecated; hide that, keep its exit status)
+# The program has to stay at its fixed address, away from the low 4 GB, and only
+# -no_pie does that. The linker calls it deprecated: hide that one line, keep the exit status.
+NO_PIE_NOTE = 2> build/link.log; rc=$$?; grep -v 'no_pie.*deprecated' build/link.log >&2; exit $$rc
 mac32: $(OBJ) $(PRESENT)
 	@echo "$(CC) ... -o $@"
-	@$(CC) $(LDFLAGS) $(OBJ) -weak_library $(PRESENT) -o $@ 2> build/link.log; rc=$$?; grep -v 'no_pie.*deprecated' build/link.log >&2; exit $$rc
+	@$(CC) $(LDFLAGS) $(OBJ) -weak_library $(PRESENT) -o $@ $(NO_PIE_NOTE)
 
 # Stands in for two window server calls, which only a library can do (see the source).
 $(PRESENT): src/present.c
-	$(CC) -arch x86_64 -O2 -Wall -Wextra -dynamiclib -install_name @executable_path/$@ \
+	$(CC) -arch x86_64 -O2 $(WARN) -dynamiclib -install_name @executable_path/$@ \
 	  -F/System/Library/PrivateFrameworks -weak_framework SkyLight $< -o $@
 	codesign --force --sign - $@
 
@@ -48,7 +51,7 @@ clean:
 # Steam's Half-Life hw.dylib installed.
 HW_DYLIB = $(HOME)/Library/Application Support/Steam/steamapps/common/Half-Life/hw.dylib
 test-particles:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-particles.c src/tramp.s -o /private/tmp/mac32-test-goldsrc-particles
 	codesign --force --sign - /private/tmp/mac32-test-goldsrc-particles
 	arch -x86_64 /private/tmp/mac32-test-goldsrc-particles "$(HW_DYLIB)"
@@ -56,11 +59,11 @@ test-particles:
 
 # Runs the scoreboard avatar code of the real i386 client.dylib with a fake
 # Steam, with and without patches/goldsrc_client.c.
-# (-w only silences the linker, which calls -no_pie deprecated; it is needed)
 CLIENT_DYLIB = $(HOME)/Library/Application Support/Steam/steamapps/common/Half-Life/cstrike/cl_dlls/client.dylib
-test-avatar:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-command-line-argument -Wl,-w $(LDFLAGS) \
-	  tools/test-goldsrc-avatar.c src/tramp.s src/reserve.s -o /private/tmp/mac32-test-goldsrc-avatar
+test-avatar: | build
+	@echo "clang ... -o mac32-test-goldsrc-avatar"
+	@xcrun clang -arch x86_64 -O2 $(WARN) -Werror $(LDFLAGS) \
+	  tools/test-goldsrc-avatar.c src/tramp.s src/reserve.s -o /private/tmp/mac32-test-goldsrc-avatar $(NO_PIE_NOTE)
 	codesign --force --sign - /private/tmp/mac32-test-goldsrc-avatar
 	arch -x86_64 /private/tmp/mac32-test-goldsrc-avatar "$(CLIENT_DYLIB)"
 .PHONY: test-avatar
@@ -72,7 +75,7 @@ test-avatar:
 HALF_LIFE = $(HOME)/Library/Application Support/Steam/steamapps/common/Half-Life
 X87SSE_TEST = /private/tmp/mac32-test-x87sse
 test-x87sse:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-x87sse.c $(wildcard src/x87sse.c) src/tramp.s -o $(X87SSE_TEST)
 	codesign --force --sign - $(X87SSE_TEST)
 	arch -x86_64 $(X87SSE_TEST) --faults "$(HALF_LIFE)"
@@ -84,7 +87,7 @@ test-x87sse:
 X87_RENDER_INPUTS = 100000
 X87_RENDER_TEST = /private/tmp/mac32-test-x87-render
 test-x87-render:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-x87-render.c src/x87sse.c src/tramp.s -o $(X87_RENDER_TEST)
 	codesign --force --sign - $(X87_RENDER_TEST)
 	@fail=0; pids=; for part in 1 2 3 4 5 6; do arch -x86_64 $(X87_RENDER_TEST) "$(HALF_LIFE)" $(X87_RENDER_INPUTS) $$part/6 & pids="$$pids $$!"; done; \
@@ -94,7 +97,7 @@ test-x87-render:
 # patches/goldsrc_exact.c against the engine's own code: not one bit may differ.
 EXACT_TEST = /private/tmp/mac32-test-goldsrc-exact
 test-goldsrc-exact:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-exact.c src/x87sse.c src/tramp.s -o $(EXACT_TEST)
 	codesign --force --sign - $(EXACT_TEST)
 	arch -x86_64 $(EXACT_TEST) "$(HALF_LIFE)" $(EXACT_ARGS)
@@ -103,7 +106,7 @@ test-goldsrc-exact:
 # patches/goldsrc_light.c against the engine's own code at 53 bits and the copies it replaces: not one bit may differ.
 LIGHT_TEST = /private/tmp/mac32-test-goldsrc-light
 test-goldsrc-light:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-light.c src/x87sse.c src/tramp.s -o $(LIGHT_TEST)
 	codesign --force --sign - $(LIGHT_TEST)
 	arch -x86_64 $(LIGHT_TEST) "$(HALF_LIFE)" $(LIGHT_ARGS)
@@ -112,7 +115,7 @@ test-goldsrc-light:
 # patches/goldsrc_water.c against the engine's own loop: not one bit may differ at 53-bit precision.
 WATER_TEST = /private/tmp/mac32-test-goldsrc-water
 test-goldsrc-water:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-water.c src/x87sse.c src/tramp.s -o $(WATER_TEST)
 	codesign --force --sign - $(WATER_TEST)
 	arch -x86_64 $(WATER_TEST) "$(HALF_LIFE)" $(WATER_ARGS)
@@ -130,7 +133,7 @@ test-goldsrc-hulls:
 # patches/goldsrc_weapons.c against the client's own code: not one bit may differ.
 WEAPONS_TEST = /private/tmp/mac32-test-goldsrc-weapons
 test-goldsrc-weapons:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-weapons.c src/x87sse.c src/tramp.s -o $(WEAPONS_TEST)
 	codesign --force --sign - $(WEAPONS_TEST)
 	arch -x86_64 $(WEAPONS_TEST) "$(HALF_LIFE)" $(WEAPONS_ARGS)
@@ -139,7 +142,7 @@ test-goldsrc-weapons:
 # The translator's exact mode (src/x87exact.h) on random x87 programs: not one bit may differ.
 X87_EXACT_TEST = /private/tmp/mac32-test-x87-exact
 test-x87-exact:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-x87-exact.c src/x87sse.c src/tramp.s -o $(X87_EXACT_TEST)
 	codesign --force --sign - $(X87_EXACT_TEST)
 	arch -x86_64 $(X87_EXACT_TEST) $(X87_EXACT_ARGS)
@@ -148,7 +151,7 @@ test-x87-exact:
 # patches/goldsrc_copies.c against the code as shipped: not one bit may differ.
 COPIES_TEST = /private/tmp/mac32-test-goldsrc-copies
 test-goldsrc-copies:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-copies.c src/x87sse.c src/tramp.s -o $(COPIES_TEST)
 	codesign --force --sign - $(COPIES_TEST)
 	arch -x86_64 $(COPIES_TEST) "$(HALF_LIFE)" $(COPIES_ARGS)
@@ -157,7 +160,7 @@ test-goldsrc-copies:
 # patches/char_width.h against the engine's own lookup.
 CHAR_WIDTH_TEST = /private/tmp/mac32-test-char-width
 test-char-width:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-char-width.c src/x87sse.c src/tramp.s -o $(CHAR_WIDTH_TEST)
 	codesign --force --sign - $(CHAR_WIDTH_TEST)
 	arch -x86_64 $(CHAR_WIDTH_TEST) "$(HALF_LIFE)"
@@ -166,7 +169,7 @@ test-char-width:
 # patches/goldsrc_x87_exact.c against the libraries as shipped: not one bit may differ.
 GOLDSRC_X87_EXACT_TEST = /private/tmp/mac32-test-goldsrc-x87-exact
 test-goldsrc-x87-exact:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-x87-exact.c src/x87sse.c src/tramp.s -o $(GOLDSRC_X87_EXACT_TEST)
 	codesign --force --sign - $(GOLDSRC_X87_EXACT_TEST)
 	arch -x86_64 $(GOLDSRC_X87_EXACT_TEST) "$(HALF_LIFE)" $(GOLDSRC_X87_EXACT_ARGS)
@@ -176,7 +179,7 @@ test-goldsrc-x87-exact:
 # X87_ANY_ARGS: --seconds per function (1), --only a,b, -v.
 X87_ANY_TEST = /private/tmp/mac32-test-x87-any
 test-x87-any:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wl,-pagezero_size,0x1000 \
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-x87-any.c src/tramp.s -o $(X87_ANY_TEST)
 	codesign --force --sign - $(X87_ANY_TEST)
 	arch -x86_64 $(X87_ANY_TEST) "$(HALF_LIFE)" $(X87_ANY_ARGS)
@@ -211,7 +214,8 @@ app: mac32 guest
 	  '<key>LSItemContentTypes</key><array><string>com.apple.application-bundle</string>' \
 	  '<string>public.unix-executable</string></array></dict></array>' \
 	  '</dict></plist>' > $(APP)/Contents/Info.plist
-	codesign -s - --force $(APP) 2>/dev/null || true
+	@echo "codesign $(APP)"
+	@said=$$(codesign -s - --force $(APP) 2>&1) || { echo "$$said" >&2; exit 1; }
 .PHONY: app
 
 # mac32 on your PATH: links bin/mac32 into $(PREFIX)/bin (the engine stays here)
@@ -239,14 +243,14 @@ dist: app
 # patches/bone_math.h against the same formulas written plainly: not one float may differ.
 BONE_MATH_TEST = /private/tmp/mac32-test-bone-math
 test-bone-math:
-	xcrun clang -arch x86_64 -O2 -Wall -Wextra -Werror tools/test-bone-math.c -o $(BONE_MATH_TEST)
+	xcrun clang -arch x86_64 -O2 $(WARN) -Werror tools/test-bone-math.c -o $(BONE_MATH_TEST)
 	arch -x86_64 $(BONE_MATH_TEST)
 .PHONY: test-bone-math
 
 # patches/goldsrc_lambert.c: model parts drawn natively against plain OpenGL.
 STUDIO_MESH_TEST = /private/tmp/mac32-test-studio-mesh
 test-studio-mesh:
-	xcrun clang -arch x86_64 -O1 -Wall -Wextra -DGL_SILENCE_DEPRECATION -Wno-unused-parameter -Wno-unused-function -Wno-missing-field-initializers \
+	xcrun clang -arch x86_64 -O1 $(WARN) -DGL_SILENCE_DEPRECATION \
 	  -Wl,-dead_strip,-pagezero_size,0x1000 -framework OpenGL tools/test-studio-mesh.c -o $(STUDIO_MESH_TEST)
 	codesign --force --sign - $(STUDIO_MESH_TEST)
 	arch -x86_64 $(STUDIO_MESH_TEST)

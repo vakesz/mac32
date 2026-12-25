@@ -457,7 +457,8 @@ static void t_MPCreateCriticalRegion(uint32_t *args, struct hres *r)
 	pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
 	pthread_mutex_t *m = malloc(sizeof *m);
 	pthread_mutex_init(m, &a);
-	*(g32 *)G2H(A(0)) = hobj_wrap(m);
+	pthread_mutexattr_destroy(&a);
+	*(g32 *)G2H(A(0)) = hobj_give(m);
 	RET(0);
 }
 static void t_MPDeleteCriticalRegion(uint32_t *args, struct hres *r) { pthread_mutex_destroy(hobj_unwrap(A(0))); RET(0); }

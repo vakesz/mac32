@@ -96,14 +96,9 @@ const char *hostcall_name(uint32_t idx);
 // objc.m: host objects (CF, Cocoa, CGL...) seen from the guest.
 // Each host object gets one small guest block; the same object always maps
 // to the same block. Guest-class instances keep their 32-bit ivars there.
-g32 hobj_wrap(void *h);
+g32 hobj_wrap(const void *h);
+g32 hobj_give(const void *h __attribute__((cf_consumed))) __attribute__((ownership_holds(malloc, 1)));	// the same for an object made for the guest, which releases it
 void *hobj_unwrap(g32 g);
-// The same for an object from a Create or Copy call: the 32-bit program owns it now and releases it
-#ifdef __clang_analyzer__
-g32 hobj_give(const void *h __attribute__((cf_consumed)));
-#else
-static inline g32 hobj_give(const void *h) { return hobj_wrap((void *)h); }
-#endif
 g32 guest_cstr(const char *s);	// copy into a recycled guest buffer
 
 // macho.c

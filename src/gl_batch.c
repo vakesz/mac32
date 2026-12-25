@@ -798,7 +798,7 @@ static int plan_uploads(struct command *end)
 			break;
 		case OP_ENABLE:
 			if (p->a[0] >= GL_TEXTURE_GEN_S && p->a[0] <= GL_TEXTURE_GEN_Q) plain = 0;
-			// fall through
+			__attribute__((fallthrough));
 		case OP_DISABLE:
 			if (p->a[0] != GL_TEXTURE_2D) break;
 			if (unit < 0) memset(off, 0, sizeof off);
@@ -1038,7 +1038,7 @@ static void flush(void)
 			if (p->op == OP_VGUI_TEXT) {
 				use_unit();
 				color_known = 0;
-				p = (struct command *)vgui_text_draw(p, end, stats) - 1;
+				p += vgui_text_draw(p, end, stats) - p - 1;
 				continue;
 			}
 		}
@@ -2238,9 +2238,8 @@ static int test_lightmaps(void)
 #undef RANDOM
 }
 
-int gl_batch_test(struct image *img)
+int gl_batch_test(void)
 {
-	(void)img;
 	CGLPixelFormatAttribute attributes[]={kCGLPFAAllowOfflineRenderers,kCGLPFAColorSize,24,0};
 	CGLPixelFormatObj format=NULL; GLint count=0;
 	CGLContextObj gl=NULL;

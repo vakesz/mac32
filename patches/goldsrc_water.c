@@ -55,10 +55,10 @@ static int apply_water(struct image *img)
 	static const uint8_t done[] = { 0x8b,0x45,0x0c,0x89,0x44,0x24,0x04 };	// movl 0xc(%ebp), %eax; movl %eax, 4(%esp)
 	if (memcmp(G2H(fn + LOOP), loop, sizeof loop) || memcmp(G2H(fn + DONE), done, sizeof done)) return 0;
 
-	g32 cl;
-	memcpy(&cl, G2H(fn + BASE + TIME), 4);
+	g32 client_state;
+	memcpy(&client_state, G2H(fn + BASE + TIME), 4);
 	const struct water values = {
-		.time = cl + TIME_IN_CL, .turbsin = fn + BASE + TURBSIN,
+		.time = client_state + TIME_IN_CL, .turbsin = fn + BASE + TURBSIN,
 		.stack_lo = q.stack_lo, .stack_hi = q.stack_hi, .active = q.active, .write = q.write, .end = q.end,
 		.corner = q.corner, .last_corner = q.last_corner, .opcode = q.water,
 	};

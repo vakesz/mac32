@@ -70,7 +70,6 @@ void launcher_main(void)
 	// Contents/MacOS/mac32 -> Contents/Resources/mac32 (the front end)
 	NSString *cli = [[[[NSString stringWithUTF8String:self] stringByDeletingLastPathComponent]
 			  stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"Resources/mac32"];
-	const char *argv[] = { "/bin/bash", cli.fileSystemRepresentation, "run", path.fileSystemRepresentation, NULL };
-	execv("/bin/bash", (char *const *)argv);
+	execl("/bin/bash", "/bin/bash", cli.fileSystemRepresentation, "run", path.fileSystemRepresentation, (char *)NULL);
 	fprintf(stderr, "mac32: cannot start %s\n", cli.UTF8String);
 }

@@ -205,7 +205,7 @@ __attribute__((unused)) static void angle_matrix_math(const float *angles, float
 struct wide_matrix { __m128d low[3], high[3]; };
 BONE_INLINE struct wide_matrix widen(const float (*m)[4])
 {
-	struct wide_matrix wide;
+	struct wide_matrix wide = {0};
 	for (int i = 0; i < 3; i++) {
 		const __m128 row = _mm_loadu_ps(m[i]);
 		wide.low[i] = low_doubles(row), wide.high[i] = high_doubles(row);

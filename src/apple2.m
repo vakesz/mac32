@@ -1,7 +1,5 @@
 // More of CoreFoundation, CoreGraphics, CoreVideo, IOKit, Carbon and AppKit:
 // what SDL2 (GoldSrc's window and input layer) and the GoldSrc engine call.
-// Old programs call these, so they are passed on for as long as macOS has them.
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
 #import <CoreVideo/CoreVideo.h>
@@ -22,13 +20,15 @@ static void t_CFDictionaryGetValueIfPresent(uint32_t *args, struct hres *r)
 {
 	const void *v = NULL;
 	Boolean ok = CFDictionaryGetValueIfPresent(hobj_unwrap(A(0)), hobj_unwrap(A(1)), &v);
-	if (A(2)) U32(A(2)) = ok ? hobj_wrap((void *)v) : 0;
+	if (A(2)) U32(A(2)) = ok ? hobj_wrap(v) : 0;
 	RET(ok);
 }
 static void t_CFPropertyListCreateFromXMLData(uint32_t *args, struct hres *r)
 {
 	CFStringRef err = NULL;
+	OLD_CALLS_BEGIN
 	CFPropertyListRef p = CFPropertyListCreateFromXMLData(NULL, hobj_unwrap(A(1)), A(2), &err);
+	OLD_CALLS_END
 	if (A(3)) U32(A(3)) = hobj_give(err);
 	else if (err) CFRelease(err);
 	RET(hobj_give(p));
@@ -40,7 +40,7 @@ static void t_CFSetGetValues(uint32_t *args, struct hres *r)
 	CFIndex n = CFSetGetCount(s);
 	const void **v = malloc(sizeof *v * (size_t)(n ? n : 1));
 	CFSetGetValues(s, v);
-	for (CFIndex i = 0; i < n; i++) ((g32 *)G2H(A(1)))[i] = hobj_wrap((void *)v[i]);
+	for (CFIndex i = 0; i < n; i++) ((g32 *)G2H(A(1)))[i] = hobj_wrap(v[i]);
 	free(v);
 }
 static void t_CFURLCreateDataAndPropertiesFromResource(uint32_t *args, struct hres *r)
@@ -48,10 +48,12 @@ static void t_CFURLCreateDataAndPropertiesFromResource(uint32_t *args, struct hr
 	CFDataRef d = NULL;
 	CFDictionaryRef props = NULL;
 	SInt32 err = 0;
+	OLD_CALLS_BEGIN
 	Boolean ok = CFURLCreateDataAndPropertiesFromResource(NULL, hobj_unwrap(A(1)), A(2) ? &d : NULL,
 							      A(3) ? &props : NULL, hobj_unwrap(A(4)), &err);
-	if (A(2)) U32(A(2)) = hobj_wrap((void *)d);
-	if (A(3)) U32(A(3)) = hobj_wrap((void *)props);
+	OLD_CALLS_END
+	if (A(2)) U32(A(2)) = hobj_give(d);
+	if (A(3)) U32(A(3)) = hobj_give(props);
 	if (A(5)) U32(A(5)) = (uint32_t)err;
 	RET(ok);
 }
@@ -68,7 +70,7 @@ static void t_CFRunLoopSourceCreate(uint32_t *args, struct hres *r)
 	s->perform = U32(c + 36);
 	s->info = U32(c + 4);
 	CFRunLoopSourceContext hc = { .info = s, .perform = source_perform };
-	RET(hobj_wrap(CFRunLoopSourceCreate(NULL, (CFIndex)(int32_t)A(1), &hc)));
+	RET(hobj_give(CFRunLoopSourceCreate(NULL, (CFIndex)(int32_t)A(1), &hc)));
 }
 // old SDL adds the (absent) notification port's source without checking it
 static void t_CFRunLoopAddSource(uint32_t *args, struct hres *r)
@@ -82,8 +84,8 @@ static void t_CGEventTapCreate(uint32_t *args, struct hres *r)
 	RET(0);
 }
 static CFRunLoopSourceRef w_CFMachPortCreateRunLoopSource(void *a, CFMachPortRef p, int order) { (void)a; return CFMachPortCreateRunLoopSource(NULL, p, order); }
-static void init_rlmode(g32 a) { U32(a) = hobj_wrap((void *)kCFRunLoopDefaultMode); }
-static void init_rlcommon(g32 a) { U32(a) = hobj_wrap((void *)kCFRunLoopCommonModes); }
+static void init_rlmode(g32 a) { U32(a) = hobj_wrap(kCFRunLoopDefaultMode); }
+static void init_rlcommon(g32 a) { U32(a) = hobj_wrap(kCFRunLoopCommonModes); }
 
 // ---- CoreGraphics displays --------------------------------------------------------
 // Display capture and fades would take the user's screens over (and leave them
@@ -123,12 +125,14 @@ static void t_CGRectIsNull(uint32_t *args, struct hres *r)
 {
 	RET(CGRectIsNull(CGRectMake(F32(A(0)), F32(A(1)), F32(A(2)), F32(A(3)))));
 }
-static void init_dupmodes(g32 a) { U32(a) = hobj_wrap((void *)kCGDisplayShowDuplicateLowResolutionModes); }
+static void init_dupmodes(g32 a) { U32(a) = hobj_wrap(kCGDisplayShowDuplicateLowResolutionModes); }
 static uint32_t w_CGDisplayModeGetPixelWidth(CGDisplayModeRef m) { return (uint32_t)CGDisplayModeGetPixelWidth(m); }
 static uint32_t w_CGDisplayModeGetPixelHeight(CGDisplayModeRef m) { return (uint32_t)CGDisplayModeGetPixelHeight(m); }
 static int w_CGShieldingWindowLevel(void) { return CGShieldingWindowLevel(); }
-static void init_utfileurl(g32 a) { U32(a) = hobj_wrap((void *)kUTTypeFileURL); }
-static void init_black(g32 a) { U32(a) = hobj_wrap((void *)kCGColorBlack); }
+OLD_CALLS_BEGIN
+static void init_utfileurl(g32 a) { U32(a) = hobj_wrap(kUTTypeFileURL); }
+OLD_CALLS_END
+static void init_black(g32 a) { U32(a) = hobj_wrap(kCGColorBlack); }
 static CGColorRef w_CGColorGetConstantColor(CFStringRef n) { return CGColorGetConstantColor(n); }
 
 // private WindowServer calls SDL uses to keep Cmd-Tab working in fullscreen
@@ -141,13 +145,17 @@ static int w_CGSSetGlobalHotKeyOperatingMode(uint32_t c, int m) { return CGSSetG
 static void t_CVDisplayLinkCreateWithCGDisplay(uint32_t *args, struct hres *r)
 {
 	CVDisplayLinkRef l = NULL;
+OLD_CALLS_BEGIN
 	CVReturn rc = CVDisplayLinkCreateWithCGDisplay(A(0), &l);
+OLD_CALLS_END
 	U32(A(1)) = hobj_wrap(l);
 	RET(rc);
 }
 static void t_CVDisplayLinkGetNominalOutputVideoRefreshPeriod(uint32_t *args, struct hres *r)
 {
+OLD_CALLS_BEGIN
 	CVTime t = CVDisplayLinkGetNominalOutputVideoRefreshPeriod(hobj_unwrap(A(1)));
+OLD_CALLS_END
 	uint8_t *g = G2H(A(0));	// int64 timeValue, int32 timeScale, int32 flags
 	memcpy(g, &t.timeValue, 8);
 	memcpy(g + 8, &t.timeScale, 4);
@@ -155,7 +163,9 @@ static void t_CVDisplayLinkGetNominalOutputVideoRefreshPeriod(uint32_t *args, st
 	r->rax = A(0);
 	r->flags |= F_POP4;
 }
+OLD_CALLS_BEGIN
 static void w_CVDisplayLinkRelease(CVDisplayLinkRef l) { CVDisplayLinkRelease(l); }
+OLD_CALLS_END
 
 // ---- IOKit -----------------------------------------------------------------------------
 // HID: a real manager that never reports devices, so SDL sees no game
@@ -182,7 +192,7 @@ static void t_IONotificationPortGetRunLoopSource(uint32_t *args, struct hres *r)
 {
 	(void)args;
 	CFRunLoopSourceContext c = { .perform = quiet_perform };
-	RET(hobj_wrap((void *)CFRunLoopSourceCreate(NULL, 0, &c)));
+	RET(hobj_give(CFRunLoopSourceCreate(NULL, 0, &c)));
 }
 static uint32_t w_IONotificationPortGetMachPort(IONotificationPortRef p) { return IONotificationPortGetMachPort(p); }
 static int w_IOIteratorIsValid(uint32_t i) { return IOIteratorIsValid(i); }
@@ -204,7 +214,7 @@ static int w_IOPMAssertionRelease(uint32_t id) { return IOPMAssertionRelease(id)
 // ---- keyboard layout ---------------------------------------------------------------------
 static TISInputSourceRef w_TISCopyCurrentKeyboardLayoutInputSource(void) { return TISCopyCurrentKeyboardLayoutInputSource(); }
 static void *w_TISGetInputSourceProperty(TISInputSourceRef s, CFStringRef k) { return TISGetInputSourceProperty(s, k); }
-static void init_uchr(g32 a) { U32(a) = hobj_wrap((void *)kTISPropertyUnicodeKeyLayoutData); }
+static void init_uchr(g32 a) { U32(a) = hobj_wrap(kTISPropertyUnicodeKeyLayoutData); }
 static void t_UCKeyTranslate(uint32_t *args, struct hres *r)
 {
 	UniCharCount len = 0;
@@ -228,7 +238,9 @@ static void t_NSMouseInRect(uint32_t *args, struct hres *r)
 	NSRect rc = NSMakeRect(F32(A(2)), F32(A(3)), F32(A(4)), F32(A(5)));
 	RET(NSMouseInRect(p, rc, (A(6) & 0xff) != 0));
 }
+OLD_CALLS_BEGIN
 static int w_CGSetLocalEventsSuppressionInterval(double s) { return CGSetLocalEventsSuppressionInterval(s); }
+OLD_CALLS_END
 static int w_CGEventSourceKeyState(int st, uint32_t key) { return CGEventSourceKeyState(st, (CGKeyCode)key); }
 static void t_HideMenuBar(uint32_t *args, struct hres *r) { (void)args; (void)r; [NSMenu setMenuBarVisible:NO]; }
 static void t_ShowMenuBar(uint32_t *args, struct hres *r) { (void)args; (void)r; [NSMenu setMenuBarVisible:YES]; }
@@ -255,7 +267,9 @@ static void t_Microseconds(uint32_t *args, struct hres *r)
 }
 static void t_one(uint32_t *args, struct hres *r) { (void)args; RET(1); }
 static int w_GetTextEncodingFromScriptInfo(int s, int l, int rgn, uint32_t *enc) { return GetTextEncodingFromScriptInfo((ScriptCode)s, (LangCode)l, (RegionCode)rgn, enc); }
+OLD_CALLS_BEGIN
 static int w_FSPathMakeRef(const char *p, FSRef *ref, Boolean *dir) { return FSPathMakeRef((const UInt8 *)p, ref, dir); }
+OLD_CALLS_END
 
 // ---- CoreAudio / mach ----------------------------------------------------------------------------
 static int w_AudioObjectGetPropertyDataSize(uint32_t o, const AudioObjectPropertyAddress *a, uint32_t qs, const void *q, uint32_t *out)
@@ -282,10 +296,12 @@ extern CGError CGGetDisplayTransferByFormula(CGDirectDisplayID, CGGammaValue *, 
 					     CGGammaValue *, CGGammaValue *);
 static CFDictionaryRef w_CGDisplayBestModeForParameters(uint32_t d, uint32_t bpp, uint32_t w, uint32_t h, boolean_t *exact)
 {
+OLD_CALLS_BEGIN
 	return CGDisplayBestModeForParameters(d, bpp, w, h, exact);
+OLD_CALLS_END
 }
 static void t_nsvErr(uint32_t *args, struct hres *r) { (void)args; RET(-35); }
-static void t_palette_new(uint32_t *args, struct hres *r) { (void)args; RET(hobj_wrap((void *)kCFNull)); }
+static void t_palette_new(uint32_t *args, struct hres *r) { (void)args; RET(hobj_wrap(kCFNull)); }
 
 static struct hfn apple2_fns[] = {
 	G("_CFArrayExchangeValuesAtIndices", CFArrayExchangeValuesAtIndices, "v:oii"),

@@ -368,12 +368,12 @@ static void physents(uint32_t w, g32 move)
 // Three turned boxes stand in for what _R_StudioHull makes of that.
 static void h_limbs(uint32_t *a, struct hres *r)	// (model, frame, sequence, angles, origin, size, controller, blending, int *count, ...)
 {
-	enum { LIMBS = SPARE + 0x3000, NODES = LIMBS + 0x100, SIDES = LIMBS + 0x200 };
+	enum { LIMBS = SPARE + 0x3000, LIMB_NODES = LIMBS + 0x100, SIDES = LIMBS + 0x200 };
 	const float *angles = G2H(a[3]), *origin = G2H(a[4]), *size = G2H(a[5]);
 	float c = cosf(angles[1] * 0.017453293f), s = sinf(angles[1] * 0.017453293f);
-	for (uint32_t i = 0; i < 6; i++) U(NODES + 8 * i)[0] = i, H(NODES + 8 * i + 4)[i & 1] = i < 5 ? (int16_t)(i + 1) : -2, H(NODES + 8 * i + 4)[!(i & 1)] = -1;
+	for (uint32_t i = 0; i < 6; i++) U(LIMB_NODES + 8 * i)[0] = i, H(LIMB_NODES + 8 * i + 4)[i & 1] = i < 5 ? (int16_t)(i + 1) : -2, H(LIMB_NODES + 8 * i + 4)[!(i & 1)] = -1;
 	for (uint32_t l = 0; l < 3; l++) {
-		U(LIMBS + 0x28 * l)[0] = NODES, U(LIMBS + 0x28 * l)[1] = SIDES + 0x80 * l, U(LIMBS + 0x28 * l)[2] = 0, U(LIMBS + 0x28 * l)[3] = 5;
+		U(LIMBS + 0x28 * l)[0] = LIMB_NODES, U(LIMBS + 0x28 * l)[1] = SIDES + 0x80 * l, U(LIMBS + 0x28 * l)[2] = 0, U(LIMBS + 0x28 * l)[3] = 5;
 		const float axes_[3][3] = { { c, s, 0 }, { -s, c, 0 }, { 0, 0, 1 } }, half[3] = { 6, l ? 10 : 6, l ? 14 : 6 }, middle = (float)(int)(30 - 22 * l);
 		for (uint32_t i = 0; i < 6; i++) {
 			const float *n = axes_[i / 2];
@@ -737,7 +737,9 @@ static void m_weapons(int any)		// (from, to, cmd, double time, seed)
 	U(*U(p + 0xedab7))[0xcc / 4] = host_entity;
 	*U(*U(p + 0xedac3)) = !below(8), *U(*U(p + 0xedc17)) = below(3) != 0, *U(p + 0x10c843) = below(3) - 1, *U(p + 0x10bf0f) = 0, them = below(8) ? THEM : 0;
 	const uint64_t time = (uint64_t)rnd() << 32 | rnd();
-	double now = calm || below(3) ? uniform(0, 5000) : *(double *)&time;
+	double now;
+	memcpy(&now, &time, 8);
+	if (calm || below(3)) now = uniform(0, 5000);
 	uint32_t half[2];
 	memcpy(half, &now, 8);
 	GIVE(FROM, TO, INPUT, half[0], half[1], rnd());
@@ -879,10 +881,10 @@ static void m_predict(int any)
 // A tree of planes; node: contents, ..., plane, two children
 static void tree(int any, uint32_t node_size)
 {
-	enum { NODES = 63 };
-	for (uint32_t i = 0; i < 2 * NODES + 1; i++) {
+	enum { SPLITS = 63 };
+	for (uint32_t i = 0; i < 2 * SPLITS + 1; i++) {
 		g32 n = ROOM_FOR + 0x1000 + i * node_size, plane = ROOM_FOR + 0x8000 + i * 0x14;
-		if (i >= NODES) { *I(n) = -1 - (int)below(3); continue; }
+		if (i >= SPLITS) { *I(n) = -1 - (int)below(3); continue; }
 		U(n)[0] = 0, U(n + 0x24)[0] = plane, U(n + 0x28)[0] = ROOM_FOR + 0x1000 + (2 * i + 1) * node_size, U(n + 0x2c)[0] = ROOM_FOR + 0x1000 + (2 * i + 2) * node_size;
 		if (below(2)) { uint32_t axis = below(3); for (uint32_t k = 0; k < 3; k++) F(plane)[k] = k == axis; } else direction(plane);
 		F(plane)[3] = 0;
@@ -907,16 +909,16 @@ static void m_fat_pvs(int any) { vectors(3, any), tree(any, 0x3c), fat("_SV_AddT
 static void m_fat_pas(int any) { vectors(3, any), tree(any, 0x3c), fat("_SV_AddToFatPAS", 0x133dae, 0x1342a6, 0x1342a2); }
 static void m_lights(int any)
 {
-	const g32 p = sym(&hw, "_CL_DecayLights") + 0xa, now = *U(p + 0xee892), lights = *U(p + 0xeeb8a), small = *U(p + 0xeeb8e);
+	const g32 p = sym(&hw, "_CL_DecayLights") + 0xa, now = *U(p + 0xee892), lights = *U(p + 0xeeb8a), small_lights = *U(p + 0xeeb8e);
 	double at = clock_now(any);
 	U(*U(p + 0xee896) + 0x3408)[0] = below(20) ? 2 : 1;
 	D(now + 0x2af94)[0] = at, D(now + 0x2af9c)[0] = at - (below(4) ? uniform(0, 0.05f) : 0);
 	for (uint32_t i = 0; i < 96; i++) {
-		g32 l = i < 32 ? lights + 0x28 * i : small + 0x28 * (i - 32);
+		g32 l = i < 32 ? lights + 0x28 * i : small_lights + 0x28 * (i - 32);
 		U(l)[3] = below(2) ? 0 : number(0, 300, any), F(l)[5] = (float)at + (below(3) ? uniform(-0.1f, 1) : 0), U(l)[6] = below(2) ? 0 : number(0, 8000, any);
 	}
 	GIVE(0), ngiven = 0;
-	watch(lights, 32 * 0x28), watch(small, 64 * 0x28), watch(*U(p + 0xeeeee), 4), watch(*U(p + 0xeefb2), 4);
+	watch(lights, 32 * 0x28), watch(small_lights, 64 * 0x28), watch(*U(p + 0xeeeee), 4), watch(*U(p + 0xeefb2), 4);
 }
 static void m_movevars(int any)
 {
@@ -939,11 +941,11 @@ static void m_movevars(int any)
 static void m_full_pack(int any)		// (state, e, ent, host, hostflags, player, pSet)
 {
 	enum { GLOBALS = ROOM_FOR + 0x3000, STRINGS = ROOM_FOR + 0x3400 };
-	const g32 p = sym(&cs, "__Z13AddToFullPackP14entity_state_siP7edict_sS2_iiPh") + 0xe, engine = *U(p + 0x10c0da);
+	const g32 p = sym(&cs, "__Z13AddToFullPackP14entity_state_siP7edict_sS2_iiPh") + 0xe, engfuncs = *U(p + 0x10c0da);
 	edicts(any);
 	*U(*U(p + 0x10c0e2)) = GLOBALS, F(GLOBALS)[0] = below(8) ? uniform(0, 3000) : below(2) ? 0 : F(GLOBALS)[0], U(GLOBALS)[0x98 / 4] = STRINGS, U(GLOBALS)[0x90 / 4] = 32;
 	strcpy(G2H(STRINGS + 16), "models/player.mdl");
-	U(engine)[0x11c / 4] = host_number, U(engine)[0x1f8 / 4] = host_yes_or_no, U(engine)[0xc / 4] = host_number;
+	U(engfuncs)[0x11c / 4] = host_number, U(engfuncs)[0x1f8 / 4] = host_yes_or_no, U(engfuncs)[0xc / 4] = host_number;
 	g32 e = EDICTS + below(3) * EDICT, viewer = EDICTS + below(3) * EDICT;
 	U(viewer)[4] = below(2), U(viewer)[5] = below(6);
 	for (uint32_t i = 0; i < 48; i++) *(uint16_t *)G2H(viewer + 0x18 + 2 * i) = (uint16_t)below(3);
@@ -1069,12 +1071,12 @@ static void m_player_origin(int any)	// (entity)
 }
 static void m_link_players(int any)
 {
-	enum { ENTITIES = ROOM_FOR + 0x40000, NUMBER = 77 };
+	enum { ENTITIES = ROOM_FOR + 0x40000, PARSE_NUMBER = 77 };
 	const g32 p = sym(&hw, "_CL_LinkPlayers") + 0xe, now = *U(p + 0x101e4e);
 	uint32_t parse = below(64);
 	double at = clock_now(any);
 	player_time(at, any);
-	U(now + 0x2ab28)[0] = parse, U(now + 0x2ab24)[0] = NUMBER, U(now + 0x19bca8)[0] = below(32), U(now + 0x1a34e8)[0] = 1 + below(33);
+	U(now + 0x2ab28)[0] = parse, U(now + 0x2ab24)[0] = PARSE_NUMBER, U(now + 0x19bca8)[0] = below(32), U(now + 0x1a34e8)[0] = 1 + below(33);
 	for (int k = 0; k < 3; k++) U(now + 0x2ac08)[k] = number(-4096, 4096, any);
 	U(*U(p + 0x10247e))[3] = below(2) ? 0 : below(3) ? bits(1) : awkward(any);
 	*U(*U(p + 0x10248a)) = below(20) ? 10 : 512, *U(*U(p + 0x10210a)) = ENTITIES;
@@ -1082,7 +1084,7 @@ static void m_link_players(int any)
 	for (uint32_t i = 0; i < 32; i++) {
 		g32 state = now + parse * 0x42b8 + 0x2afbc + i * 0x154, e = ENTITIES + (i + 1) * ENTITY;
 		fill_with(state, 0x154, movement_field, any);
-		U(state)[3] = NUMBER - !below(5), U(state)[0x28 / 4] = below(6), B(state)[0x3c] &= below(5) ? 0x7f : 0xff;
+		U(state)[3] = PARSE_NUMBER - !below(5), U(state)[0x28 / 4] = below(6), B(state)[0x3c] &= below(5) ? 0x7f : 0xff;
 		fill_with(e, 0x404, movement_field, any), fill_with(e + 0xb18, 0xa0, movement_field, any), places_of(e, at, any);
 		U(e)[0] = below(9) ? i + 1 : below(40), U(e)[1] = below(9) != 0, U(e)[0x2ec / 4] = below(3) ? 0 : below(256);
 		if (below(3)) for (int k = 0; k < 3; k++) F(e + 0x2c0)[k] = F(e + 0x16c)[k] + uniform(-70, 70);
@@ -1438,8 +1440,9 @@ static const char *short_name(const char *name)		// _Z13AddToFullPackP... is Add
 	const char *p = name + 1;
 	if (p[0] != '_' || p[1] != 'Z') return p;
 	while (*p < '0' || *p > '9') p++;
-	int n = (int)strtol(p, (char **)&p, 10);
-	snprintf(out, sizeof out, "%.*s", n, p);
+	char *rest;
+	int n = (int)strtol(p, &rest, 10);
+	snprintf(out, sizeof out, "%.*s", n, rest);
 	return out;
 }
 
@@ -1518,7 +1521,7 @@ int main(int argc, char **argv)
 
 	enum { LENGTH = 60 };
 	unsigned nseries = scale * 6, inputs = scale * 40, bad_series = 0, bad_inputs = 0, moved = 0;
-	uint64_t *want = malloc(2 * nseries * (LENGTH + 1) * 8), *got = malloc((LENGTH + 1) * 8), *results = malloc(TRIALS * inputs * 8), end[3] = { 0 };
+	uint64_t *want = malloc(2 * nseries * (LENGTH + 1) * 8), *got = malloc((LENGTH + 1) * 8), *outcomes = malloc(TRIALS * inputs * 8), end[3] = { 0 };
 	double per_move[3][2] = { 0 }, middle_move[3][2] = { 0 }, per_call[3][TRIALS];
 	unsigned differ[TRIALS] = { 0 }, first_bad[TRIALS] = { 0 };
 	before = malloc(SPACE_SIZE);
@@ -1585,8 +1588,8 @@ int main(int argc, char **argv)
 			running = trials[t].name;
 			for (unsigned i = 0; i < inputs; i++) {
 				uint64_t h = try_one(&trials[t], fn, (t * 1000003ull + i + 1) * 0x9e3779b97f4a7c15u);
-				if (!pass) results[t * inputs + i] = h;
-				else if (h != results[t * inputs + i] && differ[t]++ == 0) first_bad[t] = i, bad_inputs++;
+				if (!pass) outcomes[t * inputs + i] = h;
+				else if (h != outcomes[t * inputs + i] && differ[t]++ == 0) first_bad[t] = i, bad_inputs++;
 			}
 		}
 		running = NULL, end[pass] = everything();

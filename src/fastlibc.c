@@ -455,17 +455,17 @@ int fastlibc_test(void)
 		uint32_t a[2] = { (uint32_t)(random_bits(&s) >> 32), (uint32_t)(random_bits(&s) >> 32) };
 		for (int j = 0; j < 2; j++) if (RND(3)) {
 			static const float known[] = { 0, -0.f, 1, -1, INFINITY, NAN };
-			const float f = RND(8) ? ((int)a[j]) * (RND(2) ? 0x1p-31f : 0x1p-20f) : known[RND(6)];
-			memcpy(&a[j], &f, 4);
+			const float number = RND(8) ? ((int)a[j]) * (RND(2) ? 0x1p-31f : 0x1p-20f) : known[RND(6)];
+			memcpy(&a[j], &number, 4);
 		}
 		float x, z;
 		memcpy(&x, &a[0], 4), memcpy(&z, &a[1], 4);
 		double answer;
 		gcallv(fn[k], 2, a, &answer);
 		const float got = (float)answer, want = math[k].one ? math[k].one(x) : math[k].two(x, z);
-		int32_t g, w;
-		memcpy(&g, &got, 4), memcpy(&w, &want, 4);
-		if (g != w && !(got != got && want != want) && (math[k].exact || playing_goldsrc || g - w > 1 || w - g > 1))
+		int32_t have, need;
+		memcpy(&have, &got, 4), memcpy(&need, &want, 4);
+		if (have != need && !(got != got && want != want) && (math[k].exact || playing_goldsrc || have - need > 1 || need - have > 1))
 			BAD("%s(%a, %a) is %a, not %a", math[k].name, x, z, got, want);
 	}
 	static const struct { const char *name; double (*one)(double), (*two)(double, double); } doubles[] = {
@@ -661,11 +661,11 @@ int fastlibc_test(void)
 		a[n] = b[n] = 0;
 		if (RND(3)) (RND(2) ? a : b)[RND((uint32_t)n + 1)] = RND(2) ? 0 : (int)RND(500);
 		if ((int)gcall(wide, 2, page, page + 512) != wcscmp(a, b)) BAD("wcscmp differs");
-		uint8_t *g = G2H(page + 1024), want[600];
-		uint32_t at = RND(40), len = RND(500);
-		memset(g, 7, 600), memset(want, 7, 600), memset(want + at, 0, len);
-		gcall(clear[run & 1], 2, page + 1024 + at, len);
-		if (memcmp(g, want, 600)) BAD("bzero cleared something else");
+		uint8_t *cleared = G2H(page + 1024), expected[600];
+		uint32_t from = RND(40), bytes = RND(500);
+		memset(cleared, 7, 600), memset(expected, 7, 600), memset(expected + from, 0, bytes);
+		gcall(clear[run & 1], 2, page + 1024 + from, bytes);
+		if (memcmp(cleared, expected, 600)) BAD("bzero cleared something else");
 	}
 	for (int run = 0; run < 20000; run++) {
 		float *q = G2H(page), want[3][4], (*m)[4] = G2H(page + 64);

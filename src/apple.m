@@ -1,7 +1,5 @@
 // CoreFoundation, CoreGraphics, IOKit, Carbon and CGL for the guest.
 // Opaque objects travel as handles ('o' in a signature, see objc.m).
-// Old programs call these, so they are passed on for as long as macOS has them.
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -15,14 +13,18 @@
 
 // Boolean / OSErr results: the host leaves junk above the low byte/half
 static int w_CFBooleanGetValue(CFBooleanRef b) { return CFBooleanGetValue(b) ? 1 : 0; }
+OLD_CALLS_BEGIN
 static int w_Gestalt(uint32_t sel, int32_t *resp) { SInt32 v = 0; OSErr e = Gestalt(sel, &v); if (resp) *resp = v; return e; }
+OLD_CALLS_END
 // The launcher brings itself forward with the old Carbon call, which modern
 // macOS ignores; ask AppKit as well.
 static int w_SetFrontProcess(const ProcessSerialNumber *p)
 {
 	// the Carbon call, made this early, also keeps windows off the screen
 	int self = p && !p->highLongOfPSN && p->lowLongOfPSN == kCurrentProcess;
+	OLD_CALLS_BEGIN
 	int rc = self ? 0 : SetFrontProcess(p);
+	OLD_CALLS_END
 	dispatch_async(dispatch_get_main_queue(), ^{
 		[[NSRunningApplication currentApplication] activateWithOptions:NSApplicationActivateAllWindows];
 	});
@@ -77,7 +79,9 @@ static int32_t w_CFStringGetLength(CFStringRef s) { return (int32_t)CFStringGetL
 static int w_CFStringGetCString(CFStringRef s, char *b, int32_t n, uint32_t e) { return CFStringGetCString(s, b, n, e) ? 1 : 0; }
 static uint32_t w_CGDisplayPixelsWide(uint32_t d) { return (uint32_t)CGDisplayPixelsWide(d); }
 static uint32_t w_CGDisplayPixelsHigh(uint32_t d) { return (uint32_t)CGDisplayPixelsHigh(d); }
+OLD_CALLS_BEGIN
 static int w_CGCursorIsVisible(void) { return CGCursorIsVisible() ? 1 : 0; }
+OLD_CALLS_END
 static uint32_t w_CGDisplayModeGetWidth(CGDisplayModeRef m) { return (uint32_t)CGDisplayModeGetWidth(m); }
 static uint32_t w_CGDisplayModeGetHeight(CGDisplayModeRef m) { return (uint32_t)CGDisplayModeGetHeight(m); }
 static int w_CGDisplayIsActive(uint32_t d) { return CGDisplayIsActive(d) ? 1 : 0; }
@@ -174,26 +178,30 @@ static id kept(id answer)
 }
 static void t_CGDisplayAvailableModes(uint32_t *args, struct hres *r)
 {
+	OLD_CALLS_BEGIN
 	CFArrayRef a = CGDisplayAvailableModes(A(0));
+	OLD_CALLS_END
 	if (!a) {
 		NSMutableArray *out = [NSMutableArray array];
 		CFArrayRef ms = CGDisplayCopyAllDisplayModes(A(0), NULL);
 		for (CFIndex i = 0; ms && i < CFArrayGetCount(ms); i++)
-			[out addObject:mode_dict((CGDisplayModeRef)CFArrayGetValueAtIndex(ms, i))];
+			[out addObject:mode_dict((CGDisplayModeRef)(uintptr_t)CFArrayGetValueAtIndex(ms, i))];
 		if (ms) CFRelease(ms);
 		a = (CFArrayRef)kept(out);
 	}
-	RET(hobj_wrap((void *)a));
+	RET(hobj_wrap(a));
 }
 static void t_CGDisplayCurrentMode(uint32_t *args, struct hres *r)
 {
+	OLD_CALLS_BEGIN
 	CFDictionaryRef d = CGDisplayCurrentMode(A(0));
+	OLD_CALLS_END
 	if (!d) {
 		CGDisplayModeRef m = CGDisplayCopyDisplayMode(A(0));
 		d = (CFDictionaryRef)kept(mode_dict(m));
 		CGDisplayModeRelease(m);
 	}
-	RET(hobj_wrap((void *)d));
+	RET(hobj_wrap(d));
 }
 
 static void init_zero(g32 a) { *(uint32_t *)G2H(a) = 0; }
@@ -215,9 +223,9 @@ static const void *cb_dict(g32 g)
 	if (g == g_cskey) return &kCFCopyStringDictionaryKeyCallBacks;
 	die("CF collection with custom callbacks (%#x) is not supported", g);
 }
-static void init_true(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap((void *)kCFBooleanTrue); }
-static void init_false(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap((void *)kCFBooleanFalse); }
-static void init_null(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap((void *)kCFNull); }
+static void init_true(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap(kCFBooleanTrue); }
+static void init_false(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap(kCFBooleanFalse); }
+static void init_null(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap(kCFNull); }
 
 static void t_CFDictionaryCreateMutable(uint32_t *args, struct hres *r)
 {
@@ -290,13 +298,13 @@ static void t_CFArrayApplyFunction(uint32_t *args, struct hres *r)
 	(void)r;
 	CFArrayRef a = hobj_unwrap(A(0));
 	for (uint32_t i = A(1); i < A(1) + A(2); i++)
-		gcall(A(3), 2, hobj_wrap((void *)CFArrayGetValueAtIndex(a, i)), A(4));
+		gcall(A(3), 2, hobj_wrap(CFArrayGetValueAtIndex(a, i)), A(4));
 }
 // CFUUIDBytes is 16 bytes: passed by value (4 words), returned through a hidden pointer
 static void t_CFUUIDGetConstantUUIDWithBytes(uint32_t *args, struct hres *r)
 {
 	uint8_t *b = (uint8_t *)&args[1];
-	RET(hobj_wrap((void *)CFUUIDGetConstantUUIDWithBytes(NULL, b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+	RET(hobj_wrap(CFUUIDGetConstantUUIDWithBytes(NULL, b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
 							       b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15])));
 }
 static void t_CFUUIDGetUUIDBytes(uint32_t *args, struct hres *r)
@@ -358,7 +366,7 @@ static CFArrayRef w_CFNetworkCopyProxiesForAutoConfigurationScript(CFStringRef s
 	if (err) *(uint32_t *)G2H(err) = 0;
 	return CFNetworkCopyProxiesForAutoConfigurationScript(s, u, NULL);
 }
-#define KEY(sym) static void init_##sym(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap((void *)sym); }
+#define KEY(sym) static void init_##sym(g32 a) { *(uint32_t *)G2H(a) = hobj_wrap(sym); }
 KEY(kCFProxyAutoConfigurationURLKey) KEY(kCFProxyHostNameKey) KEY(kCFProxyPasswordKey)
 KEY(kCFProxyPortNumberKey) KEY(kCFProxyTypeAutoConfigurationURL) KEY(kCFProxyTypeHTTP)
 KEY(kCFProxyTypeKey) KEY(kCFProxyTypeNone) KEY(kCFProxyUsernameKey)
@@ -439,7 +447,9 @@ static struct hfn apple[] = {
 	G("_CFGetTypeID", w_CFGetTypeID, "u:o"), G("_CFArrayGetTypeID", w_CFArrayGetTypeID, "u:"),
 	G("_CFDictionaryGetTypeID", w_CFDictionaryGetTypeID, "u:"), G("_CFStringGetTypeID", w_CFStringGetTypeID, "u:"),
 	G("_CFNumberGetTypeID", w_CFNumberGetTypeID, "u:"), G("_CFDataGetTypeID", w_CFDataGetTypeID, "u:"),
+	OLD_CALLS_BEGIN
 	G("_IOMasterPort", IOMasterPort, "i:up"),
+	OLD_CALLS_END
 	R("_IORegistryEntryCreateCFProperties", t_IORegistryEntryCreateCFProperties),
 	R("_IOCreatePlugInInterfaceForService", t_io_unsupported),
 	R("_FFIsForceFeedback", t_ff_none), R("_FFCreateDevice", t_ff_none),
@@ -476,7 +486,9 @@ static struct hfn apple[] = {
 	G("_CGDisplayPixelsHigh", w_CGDisplayPixelsHigh, "u:u"),
 	G("_CGDisplayPixelsWide", w_CGDisplayPixelsWide, "u:u"),
 	G("_CGMainDisplayID", CGMainDisplayID, "u:"),
+	OLD_CALLS_BEGIN
 	G("_CGDisplayIOServicePort", CGDisplayIOServicePort, "u:u"),
+	OLD_CALLS_END
 	G("_CGSetDisplayTransferByTable", CGSetDisplayTransferByTable, "i:uuppp"),
 	G("_CGImageSourceCreateWithURL", CGImageSourceCreateWithURL, "o:oo"),
 	G("_CGImageSourceCreateImageAtIndex", CGImageSourceCreateImageAtIndex, "o:oio"),

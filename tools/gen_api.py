@@ -12,7 +12,7 @@ Types are mapped to call_sig codes (see thunks.c):
 
 Functions taking callbacks, varargs, or pointers to CGFloat/struct arrays are
 skipped (they need hand-written conversion), as are names that already have a
-hand-written thunk in src/. Run from the repo root: tools/gen_cg.py"""
+hand-written thunk in src/. Run from the repo root: tools/gen_api.py cg"""
 import glob
 import os
 import re

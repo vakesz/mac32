@@ -68,7 +68,8 @@ static uint32_t fix_function(uint8_t *f, uint8_t *end, g32 at)
 	uint32_t n = 0;
 	for (uint8_t *p = f; p + 6 <= end && (p = memchr(p, 0xe8, (size_t)(end - p - 5))); p++)
 		if (!memcmp(p, call_next, 5) && (p[5] & 0xf8) == 0x58 && p[5] != 0x5c) last = p;
-	for (uint8_t *p = f; last && p <= last;) {
+	if (!last) return 0;
+	for (uint8_t *p = f; p <= last;) {
 		if (!memcmp(p, call_next, 5) && (p[5] & 0xf8) == 0x58 && p[5] != 0x5c) {
 			const g32 next = at + (g32)(p - f) + 5;
 			p[0] = (uint8_t)(0xb8 | (p[5] & 7));

@@ -750,7 +750,7 @@ static void load_image(struct loaded *m, const char *dir, const char *path, g32 
 	close(fd);
 	const struct fat_header *fat = (void *)file;
 	if (fat->magic == FAT_CIGAM) {
-		const struct fat_arch *arch = (void *)(fat + 1);
+		const struct fat_arch *arch = (const void *)(fat + 1);
 		for (uint32_t i = 0; i < ntohl(fat->nfat_arch); i++)
 			if (ntohl(arch[i].cputype) == CPU_TYPE_I386) { file += ntohl(arch[i].offset); break; }
 	}
@@ -765,14 +765,14 @@ static void load_image(struct loaded *m, const char *dir, const char *path, g32 
 	const struct section *pointers[8];
 	unsigned npointers = 0;
 	const uint32_t *indirect = NULL;
-	const struct load_command *lc = (void *)(mh + 1);
-	for (uint32_t i = 0; i < mh->ncmds; i++, lc = (void *)((const uint8_t *)lc + lc->cmdsize)) {
+	const struct load_command *lc = (const void *)(mh + 1);
+	for (uint32_t i = 0; i < mh->ncmds; i++, lc = (const void *)((const uint8_t *)lc + lc->cmdsize)) {
 		if (lc->cmd == LC_SEGMENT) {
-			const struct segment_command *seg = (void *)lc;
+			const struct segment_command *seg = (const void *)lc;
 			assert(seg->vmaddr + seg->vmsize <= IMAGE_MAX);
 			memcpy(G2H(base + seg->vmaddr), file + seg->fileoff, seg->filesize);
 			if (!strcmp(seg->segname, SEG_DATA)) m->data_addr = base + seg->vmaddr, m->data_size = seg->vmsize;
-			const struct section *sec = (void *)(seg + 1);
+			const struct section *sec = (const void *)(seg + 1);
 			for (uint32_t s = 0; s < seg->nsects; s++, sec++) {
 				if (!strcmp(sec->sectname, SECT_TEXT)) m->text_addr = sec->addr, m->text_size = sec->size;
 				uint32_t type = sec->flags & SECTION_TYPE;
@@ -789,7 +789,7 @@ static void load_image(struct loaded *m, const char *dir, const char *path, g32 
 					}
 			}
 		} else if (lc->cmd == LC_SYMTAB) {
-			const struct symtab_command *sym = (void *)lc;
+			const struct symtab_command *sym = (const void *)lc;
 			m->syms = (void *)(file + sym->symoff), m->nsyms = sym->nsyms;
 			m->strings = (const char *)file + sym->stroff;
 		} else if (lc->cmd == LC_DYSYMTAB) {

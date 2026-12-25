@@ -10,11 +10,11 @@
 // - Callback payloads use #pragma pack(4) on macOS, the same layout in 32 and
 //   64-bit, so they are copied as bytes; only CallbackMsg_t itself is converted.
 #include "steam.h"
-#include <sys/stat.h>
 #include <dlfcn.h>
 #include <string.h>
 #include <pthread.h>
 #include <setjmp.h>
+#include <sys/stat.h>
 #include <time.h>
 
 void call_sig(void *fn, const char *sig, const char *name, uint32_t *a, struct hres *r);

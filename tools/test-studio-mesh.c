@@ -82,7 +82,7 @@ static void check_fast_loops(void)
 {
  enum { MOST=200 };
  static int16_t commands[4*MOST];
- static float colors[3*MOST],positions[3*MOST];
+ static float shades[3*MOST],positions[3*MOST];
  static int chrome[2*MOST];
  static struct mesh_vertex ours[MOST+1],plain[MOST+1];
  for(int length=0;length<=MOST;length++)for(int fan=0;fan<2;fan++) {
@@ -96,7 +96,7 @@ static void check_fast_loops(void)
   }
   assert(mesh_triangles(start,first,length,fan)==start+n && !memcmp(indices+start,triangles,2*(size_t)n));
 
-  for(int i=0;i<3*MOST;i++)colors[i]=rand()/(float)RAND_MAX,positions[i]=rand()/1000.f-1e6f;
+  for(int i=0;i<3*MOST;i++)shades[i]=rand()/(float)RAND_MAX,positions[i]=rand()/1000.f-1e6f;
   for(int i=0;i<2*MOST;i++)chrome[i]=rand()-RAND_MAX/2;
   for(int i=0;i<MOST;i++)commands[4*i]=rand()%MOST,commands[4*i+1]=rand()%MOST,commands[4*i+2]=(int16_t)rand(),commands[4*i+3]=(int16_t)rand();
   const float scale_s=1.f/(1+rand()%700),scale_t=1.f/(1+rand()%700),alpha=rand()/(float)RAND_MAX;
@@ -104,10 +104,10 @@ static void check_fast_loops(void)
   for(int i=0;i<length;i++) {
    const int16_t *c=commands+4*i;
    const int s=fan?chrome[2*c[1]]:c[2],t=fan?chrome[2*c[1]+1]:c[3];
-   const float *rgb=colors+3*c[1],*v=positions+3*c[0];
+   const float *rgb=shades+3*c[1],*v=positions+3*c[0];
    plain[i]=(struct mesh_vertex){{(float)((double)scale_s*s),(float)((double)scale_t*t)},{rgb[0],rgb[1],rgb[2],alpha},{v[0],v[1],v[2]}};
   }
-  unlit_vertices(ours,commands,length,scale_s,scale_t,colors,alpha,positions,fan?chrome:NULL);
+  unlit_vertices(ours,commands,length,scale_s,scale_t,shades,alpha,positions,fan?chrome:NULL);
   assert(!memcmp(ours,plain,sizeof ours));
  }
 }

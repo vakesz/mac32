@@ -741,7 +741,8 @@ static int track_cw(struct tr *t)
 		if (w.trunc) switch (in->kind) {
 		case K_INT: case K_NOP: case K_FLDCW: case K_STI: case K_XCH: case K_LDST: case K_LDC:
 		case K_LD: case K_LDI: case K_CHS: case K_ABS: case K_STST: case K_COMI: case K_CMOV: break;
-		case K_ST: if (in->type == F64) { in->trunc = 1; break; }	// x87exact.h must know; falls through
+		case K_ST: if (in->type == F64) { in->trunc = 1; break; }	// x87exact.h must know
+			__attribute__((fallthrough));
 		case K_AM: case K_AST0: case K_ASTI: case K_SQRT:
 			in->round = w.trunc == V_TRUNC24 ? 2 : 1;
 			w.load->mxcsr = 1;
@@ -761,7 +762,8 @@ static int track_cw(struct tr *t)
 			w.load = in;
 			break;
 		}
-		case K_STI: if (w.trunc) in->trunc = 1; // fall through
+		case K_STI: if (w.trunc) in->trunc = 1;
+			__attribute__((fallthrough));
 		case K_ST: case K_STT: cw_store(&w, s + 1, V_UNKNOWN); break;
 		case K_INT: case K_CALL: case K_ICALL: case K_PIC: case K_THUNK: cw_integer(&w, s, in); break;
 		}
@@ -1254,7 +1256,7 @@ static void emit_guard_slow(struct tr *t, g32 entry)
 		case K_CALL: b1(t, 0xe8); rel(t, t->fn + in->to); break;
 		case K_JMP: b1(t, 0xe9); rel(t, t->fn + in->to); falls = 0; break;
 		case K_JCC: B(0x0f, 0x80 | in->op); rel(t, t->fn + in->to); break;
-		case K_RET: case K_IJMP: case K_TRAP: falls = 0; // fall through
+		case K_RET: case K_IJMP: case K_TRAP: falls = 0; __attribute__((fallthrough));
 		default: bn(t, t->code + o, in->len);
 		}
 		o += in->len;

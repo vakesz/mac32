@@ -1193,7 +1193,7 @@ int main(int argc, char **argv)
 	int failed = 0, running_now = 0, tries[1024] = { 0 };
 	pid_t of[1024] = { 0 };
 	double since[1024];
-	for (int next = 0, done = 0; done < ntests;) {
+	for (int next = 0, finished = 0; finished < ntests;) {
 		int start = -1;
 		for (int i = 0; i < next && start < 0; i++) if (tries[i] < 0) start = i, tries[i] = -tries[i];
 		if (start < 0 && next < ntests) start = next++;
@@ -1218,7 +1218,7 @@ int main(int argc, char **argv)
 		if (WIFSIGNALED(status) && ++tries[i] < 6) { tries[i] = -tries[i]; continue; }
 		if (WIFSIGNALED(status)) printf("%-60s KEEPS CRASHING the test\n", tests[i].name);
 		failed |= status;
-		done++;
+		finished++;
 	}
 	printf(failed ? "FAILED\n" : "No copy gave a different result\n");
 	return failed != 0;

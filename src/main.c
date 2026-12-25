@@ -66,9 +66,9 @@ static void setup_process(int argc, char **argv)
 	g_progname = gstrdup(leaf ? leaf + 1 : argv[0]);
 }
 
-static int tier0_test(const char *path)
+static int tier0_test(char *path)
 {
-	char *av[1] = { (char *)path };
+	char *av[1] = { path };
 	setup_process(1, av);
 	struct image *img = macho_load(path);
 	fprintf(stderr, "[mac32] loaded %s, %d unresolved imports\n", path, unresolved_count);
@@ -181,14 +181,14 @@ extern int mac32_fast_present __attribute__((weak_import));	// present.c, a libr
 int main(int argc, char **argv)
 {
 	int i = 1;
-	const char *t0 = NULL, *deps = NULL, *selftest = NULL;
+	char *tier0 = NULL, *deps = NULL, *selftest = NULL;
 	int selftest_gl = 0;
 	for (; i < argc && argv[i][0] == '-'; i++) {
 		if (!strcmp(argv[i], "-v")) verbose = 1;
 		else if (!strcmp(argv[i], "--trace") && i + 1 < argc) trace_calls = 1, trace_only = argv[++i];
 		else if (!strcmp(argv[i], "--as") && i + 1 < argc) as = argv[++i];
 		else if (!strcmp(argv[i], "-L") && i + 1 < argc) macho_add_search_dir(argv[++i]);
-		else if (!strcmp(argv[i], "--tier0-test") && i + 1 < argc) t0 = argv[++i];
+		else if (!strcmp(argv[i], "--tier0-test") && i + 1 < argc) tier0 = argv[++i];
 		else if (!strcmp(argv[i], "--deps") && i + 1 < argc) deps = argv[++i];
 		else if (!strcmp(argv[i], "--selftest") && i + 1 < argc) selftest = argv[++i];
 		else if (!strcmp(argv[i], "--selftest-gl")) selftest_gl = 1;
@@ -197,7 +197,7 @@ int main(int argc, char **argv)
 	}
 	// Finder starts apps with no arguments (older macOS added -psn_...): pick one
 	if (i < argc && !strncmp(argv[i], "-psn_", 5)) i++;
-	if (i >= argc && !t0 && !deps && !selftest) {
+	if (i >= argc && !tier0 && !deps && !selftest) {
 		extern void launcher_main(void);
 		launcher_main();	// returns only if nothing was chosen
 		return 0;
@@ -208,9 +208,9 @@ int main(int argc, char **argv)
 	cpu_init();
 	thunks_init();
 	load_runtime();
-	if (t0) return tier0_test(t0);
+	if (tier0) return tier0_test(tier0);
 	if (selftest) {
-		char *av[1] = { (char *)selftest };
+		char *av[1] = { selftest };
 		setup_process(1, av);
 		struct image *img = macho_load(selftest);
 		int f = (int)gcall(macho_sym(img, "_test_flat"), 1, 5);
@@ -265,11 +265,11 @@ int main(int argc, char **argv)
 		fprintf(stderr, "libc functions in guest code: ok\n");
 		if (!curl_test()) return 1;
 		if (!selftest_gl) fprintf(stderr, "OpenGL: not tested (mac32 selftest gl does that)\n");
-		else if (!gl_batch_test(img)) return 1;
+		else if (!gl_batch_test()) return 1;
 		return !(f == 6 && n == 13 && d == 104);
 	}
 	if (deps) {	// load the tree, report what is missing, run nothing
-		char *av[1] = { (char *)deps };
+		char *av[1] = { deps };
 		setup_process(1, av);
 		macho_load(deps);
 		fprintf(stderr, "[mac32] %d unresolved imports\n", unresolved_count);

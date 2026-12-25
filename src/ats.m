@@ -10,8 +10,6 @@
 //   Carbon headers: {u16 glyph @0; u32 flags @2; u32 originalOffset @6;
 //   Fixed realPos @10} = 14 bytes (the game walks it with stride 14).
 //   ATSFontMetrics: version + 14 floats, in fractions of an em.
-// Old programs call these, so they are passed on for as long as macOS has them.
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #import <Foundation/Foundation.h>
 #import <CoreText/CoreText.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -149,7 +147,10 @@ static void t_ATSFontActivateFromFileReference(uint32_t *args, struct hres *r)
 {
 	forget_fonts();
 	char path[PATH_MAX];
-	if (FSRefMakePath(G2H(A(0)), (UInt8 *)path, sizeof path)) { RET(-43); return; }	// fnfErr
+	OLD_CALLS_BEGIN
+	const OSStatus found = FSRefMakePath(G2H(A(0)), (UInt8 *)path, sizeof path);
+	OLD_CALLS_END
+	if (found) { RET(-43); return; }	// fnfErr
 	CFURLRef u = CFURLCreateFromFileSystemRepresentation(NULL, (UInt8 *)path, (CFIndex)strlen(path), false);
 	CFErrorRef err = NULL;
 	bool ok = CTFontManagerRegisterFontsForURL(u, kCTFontManagerScopeProcess, &err) ||
@@ -168,7 +169,11 @@ static void t_ATSFontActivateFromMemory(uint32_t *args, struct hres *r)
 	CGDataProviderRef p = CGDataProviderCreateWithCFData(d);
 	CGFontRef f = CGFontCreateWithDataProvider(p);
 	CFErrorRef err = NULL;
-	if (!f || (!CTFontManagerRegisterGraphicsFont(f, &err) && err && CFErrorGetCode(err) != kCTFontManagerErrorAlreadyRegistered)) {
+	OLD_CALLS_BEGIN
+	const bool known = f && (CTFontManagerRegisterGraphicsFont(f, &err) || !err || CFErrorGetCode(err) == kCTFontManagerErrorAlreadyRegistered);
+	OLD_CALLS_END
+	if (err) CFRelease(err);
+	if (!known) {
 		LOG("ATSFontActivateFromMemory: could not register a %u-byte font\n", A(1));
 		RET(-1);
 	} else {
@@ -648,7 +653,7 @@ static void t_PasteboardCopyItemFlavorData(uint32_t *args, struct hres *r)
 {
 	CFDataRef d = NULL;
 	OSStatus s = PasteboardCopyItemFlavorData(hobj_unwrap(A(0)), (PasteboardItemID)(uintptr_t)A(1), hobj_unwrap(A(2)), &d);
-	*(g32 *)G2H(A(3)) = hobj_wrap((void *)d);
+	*(g32 *)G2H(A(3)) = hobj_give(d);
 	RET(s);
 }
 static int w_PasteboardPutItemFlavor(PasteboardRef p, uint32_t id, CFStringRef f, CFDataRef d, uint32_t fl)
@@ -694,7 +699,9 @@ static void t_CGContextSelectFont(uint32_t *args, struct hres *r)
 	(void)r;
 	float size;
 	memcpy(&size, &args[2], 4);
+OLD_CALLS_BEGIN
 	CGContextSelectFont(hobj_unwrap(A(0)), G2H(A(1)), size, (CGTextEncoding)A(3));
+OLD_CALLS_END
 }
 
 // a window's context belongs to AppKit (see window_context_note in legacy.m)

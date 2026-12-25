@@ -267,7 +267,7 @@ static inline void copy_three(float *to,const float *from) { memcpy(to,from,8);m
 // The vertices of one strip or fan of a part without dynamic lights: its texture
 // coordinates, the colour of its normal and its place. chrome: see draw_mesh.
 static void unlit_vertices(struct mesh_vertex *out,const int16_t *commands,int n,float scale_s,float scale_t,
-                           const float *colors,float alpha,const float *positions,const int *chrome)
+                           const float *shades,float alpha,const float *positions,const int *chrome)
 {
  const __m128d scale=_mm_setr_pd(scale_s,scale_t);
  for(int i=0;i<n;i++,commands+=4,out++) {
@@ -281,7 +281,7 @@ static void unlit_vertices(struct mesh_vertex *out,const int16_t *commands,int n
    at=_mm_srai_epi32(_mm_unpacklo_epi16(at,at),16);
   }
   _mm_storel_pi((__m64 *)out->texcoord,_mm_cvtpd_ps(_mm_mul_pd(scale,_mm_cvtepi32_pd(at))));
-  copy_three(out->color,colors+3*normal);
+  copy_three(out->color,shades+3*normal);
   out->color[3]=alpha;
   copy_three(out->position,positions+3*commands[0]);
  }

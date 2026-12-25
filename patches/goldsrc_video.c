@@ -29,7 +29,7 @@ static void setup_modes(uint32_t *args, struct hres *r)
  CFArrayRef modes=CGDisplayCopyAllDisplayModes(CGMainDisplayID(),NULL);
  if(modes){
   for(CFIndex i=0;i<CFArrayGetCount(modes);i++){
-   CGDisplayModeRef mode=(CGDisplayModeRef)CFArrayGetValueAtIndex(modes,i);
+   CGDisplayModeRef mode=(CGDisplayModeRef)(uintptr_t)CFArrayGetValueAtIndex(modes,i);
    gcall(addmode,4,object,(int)CGDisplayModeGetWidth(mode),(int)CGDisplayModeGetHeight(mode),32);
   }
   CFRelease(modes);
