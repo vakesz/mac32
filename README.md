@@ -55,8 +55,14 @@ own risk. `MAC32_NOPATCH=1` turns every patch off; the game is then much slower.
 
 ## Install
 
-You need an Apple Silicon or Intel Mac with Rosetta 2, the Xcode command line
-tools, and Counter-Strike 1.6 installed through Steam.
+You need an Apple Silicon Mac with Rosetta 2 or an Intel Mac, macOS 15 or newer
+(tested on macOS 27 only), and Counter-Strike 1.6 installed through Steam.
+
+Download the [latest build](https://github.com/vakesz/mac32/releases/tag/latest),
+made from every push to `master`. The app is not notarized, so macOS blocks it the
+first time; the release page says how to open it and how to get the `mac32` command.
+
+To build it yourself, with the Xcode command line tools:
 
 ```bash
 git clone https://github.com/vakesz/mac32.git

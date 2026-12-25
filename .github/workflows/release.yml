@@ -1,5 +1,7 @@
 # Build Mac32.app and publish it as a GitHub release.
 #
+# Every push to master replaces the download of the release "Latest build"
+# (tag "latest"), so its link stays the same.
 # Push a tag like v0.2 to build and publish release 0.2:
 #   git tag v0.2 && git push origin v0.2
 # Run it by hand (Actions > Release > Run workflow) to build without
@@ -8,16 +10,24 @@ name: Release
 
 on:
   push:
+    branches: [master]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One build at a time, so an older one never replaces a newer one. Of the pushes
+# that come in meanwhile, the last is built.
+concurrency:
+  group: release-${{ github.ref }}
+
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
+      # The oldest macOS the app starts on; without it, the version of the runner
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
       LLVM: ${{ github.workspace }}/.deps/llvm-project
       CCTOOLS: ${{ github.workspace }}/.deps/cctools-port
     outputs:
@@ -33,11 +43,11 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "Building mac32 $v"
 
-      - name: Cache the LLVM sources
+      - name: Cache the LLVM sources and the linker
         uses: actions/cache@v6
         with:
-          path: .deps/llvm-project
-          key: llvm-17.0.6-runtimes-${{ hashFiles('tools/get-llvm.sh') }}
+          path: .deps
+          key: deps-${{ runner.arch }}-${{ hashFiles('tools/get-llvm.sh', 'tools/get-ld64.sh') }}
 
       - name: Fetch the LLVM sources
         run: tools/get-llvm.sh
@@ -68,7 +78,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -81,26 +91,46 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
+          zip=mac32-$VERSION-macos.zip
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            zip=mac32-latest-macos.zip
+            mv "dist/mac32-$VERSION-macos.zip" "dist/$zip"
+            rm "dist/mac32-$VERSION-macos.zip.sha256"
+            (cd dist && sha256sum "$zip" > "$zip.sha256")
+          fi
           cat > notes.md <<EOF
           ## Install
 
-          1. Download \`mac32-$VERSION-macos.zip\` and unzip it.
+          1. Download \`$zip\` and unzip it.
           2. Move \`Mac32.app\` to Applications.
-          3. The app is not notarized, so macOS blocks it the first time. Right-click
-             \`Mac32.app\` and choose Open, or run:
+          3. The app is not notarized, so macOS blocks it the first time. Try to
+             open it, then choose Open Anyway in System Settings > Privacy & Security, or run:
              \`xattr -dr com.apple.quarantine /Applications/Mac32.app\`
           4. Open \`Mac32.app\` and pick a 32-bit app, or put the \`mac32\` command on
              your PATH:
              \`ln -s /Applications/Mac32.app/Contents/Resources/mac32 /usr/local/bin/mac32\`
 
-          Needs an Apple Silicon Mac with Rosetta 2, or an Intel Mac. See the
+          Needs macOS 15 or newer, on an Apple Silicon Mac with Rosetta 2 or an Intel Mac.
+          Tested on macOS 27 only. See the
           [README](https://github.com/$GITHUB_REPOSITORY#readme) for which apps run.
 
           EOF
-          prerelease=
-          case "$VERSION" in *-*) prerelease=--prerelease ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --verify-tag $prerelease \
-            --title "mac32 $VERSION" --notes "$(cat notes.md)" --generate-notes
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            prerelease=
+            case "$VERSION" in *-*) prerelease=--prerelease ;; esac
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag $prerelease \
+              --title "mac32 $VERSION" --notes-file notes.md --generate-notes
+            exit
+          fi
+          echo "Built from $GITHUB_SHA." >> notes.md
+          if gh release view latest > /dev/null 2>&1; then
+            gh release upload latest dist/* --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release edit latest --notes-file notes.md
+          else
+            gh release create latest dist/* --target "$GITHUB_SHA" --latest=false \
+              --title "Latest build" --notes-file notes.md
+          fi
