@@ -60,6 +60,10 @@ static const struct legacy legacy_ifaces[] = {
 		"GetServerReputation", "GetPublicIP", "HandleIncomingPacket", "GetNextOutgoingPacket",
 		"EnableHeartbeats", "SetHeartbeatInterval", "ForceHeartbeat", "AssociateWithClan",
 		"ComputeNewPlayerCompatibility", NULL } },
+	// Steamworks 1.60 (Half-Life 2: Lost Coast)
+	{ "STEAMTIMELINE_INTERFACE_V001", "STEAMTIMELINE_INTERFACE_V004", {
+		"SetTimelineStateDescription", "ClearTimelineStateDescription", "AddTimelineEvent",
+		"SetTimelineGameMode", NULL } },
 	// Steamworks 1.39-1.41 (Counter-Strike: Source's client.dylib)
 	{ "SteamClient017", "SteamClient020", {
 		"CreateSteamPipe", "BReleaseSteamPipe", "ConnectToGlobalUser", "CreateLocalUser", "ReleaseUser",
@@ -81,6 +85,9 @@ static const struct smethod legacy_extra[] = {
 	{ "ForceHeartbeat", NULL, "v:o", 0, -1 }, { "RunFrame", NULL, "v:o", 0, -1 },
 	{ "GetIPCCallCount", NULL, "u:o", 0, -1 }, { "GetPublicIP", NULL, "u:o", 0, -1 },
 	{ "DEPRECATED_GetISteamUnifiedMessages", NULL, "o:oiip", 3, -1 },
+	{ "SetTimelineStateDescription", "SteamAPI_ISteamTimeline_SetTimelineStateDescription", "v:opf", 0, -1 },
+	{ "ClearTimelineStateDescription", "SteamAPI_ISteamTimeline_ClearTimelineStateDescription", "v:of", 0, -1 },
+	{ "AddTimelineEvent", "SteamAPI_ISteamTimeline_AddTimelineEvent", "v:opppuffi", 0, -1 },
 	{ NULL, NULL, NULL, 0, 0 }
 };
 
