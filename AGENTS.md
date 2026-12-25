@@ -5,7 +5,7 @@
 - Deliver faithful CS 1.6 gameplay on macOS with consistently below 10 ms frame times, including firefights. Continue improving further. Small reproducible gains count.
 - Preserve gameplay, visuals, effects, input, and networking. Steam server compatibility matters. VAC safety is unproven. Do not bypass anti-cheat.
 - Use zsh, Homebrew for dependencies, and `rg` for searches.
-- Consult Xash3D at `/Users/vakesz/projects/references/xash3d-fwgs` before reconstructing engine algorithms from assembly. Record its commit, check licensing, and verify differences against the installed Steam binary.
+- Consult Xash3D at `~/projects/references/xash3d-fwgs` before reconstructing engine algorithms from assembly. Record its commit, check licensing, and verify differences against the installed Steam binary.
 
 ## Execute independently
 
