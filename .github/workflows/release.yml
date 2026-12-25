@@ -111,7 +111,7 @@ jobs:
              \`xattr -dr com.apple.quarantine /Applications/Mac32.app\`
           4. Open \`Mac32.app\` and pick a 32-bit app, or put the \`mac32\` command on
              your PATH:
-             \`ln -s /Applications/Mac32.app/Contents/Resources/mac32 /usr/local/bin/mac32\`
+             \`sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Mac32.app/Contents/Resources/mac32 /usr/local/bin/mac32\`
 
           Needs macOS 15 or newer, on an Apple Silicon Mac with Rosetta 2 or an Intel Mac.
           Tested on macOS 27 only. See the

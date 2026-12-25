@@ -3,7 +3,8 @@
 Based on the user's config gist:
 https://gist.github.com/vakesz/3aa06cdf82e1a5b7f1ad637709afc77e
 
-Install with `python3 tools/install-cs16-profile.py` while the game is closed.
+Clone the repository (the profile is not in the download) and run
+`python3 tools/install-cs16-profile.py` in it while the game is closed.
 The installer backs up existing files. Server files are merged to preserve
 other settings; config.cfg and userconfig.cfg are replaced.
 
