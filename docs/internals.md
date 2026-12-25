@@ -224,13 +224,23 @@ neighbors overlap by one pixel.
   and `server.dylib` are older than the libraries in `bin/` and call
   `ICommandLine` and others through another method order. The game stops in
   `CBaseGameStats_Driver::Init`.
-- Mac32 runs a matching older set, put together from Steam's own depots in a
-  folder of its own, `steamapps/common/Counter-Strike Source Mac`:
-  depot 232332, manifest 4950872510606585468 (programs, June 2017) and
-  depot 241, manifest 6310444888016651523 (data, version 4630212), plus
-  `platform` and `steam_appid.txt` of the installed game. Steam downloads them
-  with `steam_osx +download_depot 240 <depot> <manifest>` into
-  `steamapps/content` next to its own program. The maps are the same as today's.
+- Mac32 runs a matching older set from Steam's own depots, in a folder of its own:
+  `steamapps/common/Counter-Strike Source Mac`. Nothing in it points to Steam's
+  install of the game, whose updates would break it. To make it, with an account that
+  owns the game:
+  1. With Steam running, have it download both parts (4.3 GB) one after the other:
+     `steam_osx -silent +download_depot 240 232332 4950872510606585468` (programs, June
+     2017) and `steam_osx -silent +download_depot 240 241 6310444888016651523` (data,
+     version 4630212). `steam_osx` is in
+     `Steam.AppBundle/Steam/Contents/MacOS` of the Steam folder, and the files land next
+     to it in `steamapps/content/app_240`.
+  2. Copy the contents of `depot_241` and then of `depot_232332` into the new folder.
+  3. Replace its `platform` with the one of the game as Steam installs it now.
+  4. Write `240` into `steam_appid.txt` there.
+  5. Put today's version number into `cstrike/steam.inf` (see below).
+  6. Start it with `mac32 run "Counter-Strike Source Mac" -steam`, while Steam runs.
+     The download can then be deleted.
+- The maps are the same as today's.
 - Programs and data must be of one time. A shader is chosen by its position in a
   `.vcs` file, and another version of the file has another order: letters get
   black boxes and walls vanish.
@@ -316,8 +326,9 @@ neighbors overlap by one pixel.
 - The Mac programs are from January 2024, but Steam delivers today's data with
   them. The shader files (`.vcs`) no longer fit: letters and panels get black
   boxes. Files of 2018 fit, from depot 241, manifest 6310444888016651523 (see
-  Counter-Strike: Source). They are not part of Mac32: put its `shaders` folder in
-  a folder of any name in `tf/custom`.
+  Counter-Strike: Source). They are not part of Mac32: unpack the folder `shaders`
+  from `hl2/hl2_misc_dir.vpk` there, or of `Counter-Strike Source Mac`, into a folder of
+  any name in `tf/custom`.
 - It has the names of all players filtered by Steam every frame. `src/steam.c`
   keeps the answers for about ten seconds.
 - `patches/tf2_client.c` sends bone rotations, the sorting of particles, the
