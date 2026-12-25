@@ -1,5 +1,5 @@
-// Source engine, Nov 2024 Mac builds (Half-Life 2 and its episodes): which parts
-// of a piece of ground does a shadow or a mark (blood, scorch) touch?
+// Source engine (Half-Life 2 and its episodes, Counter-Strike: Source, Team Fortress 2):
+// which parts of a piece of ground does a shadow or a mark (blood, scorch) touch?
 //
 // The ground is a grid of up to 17 x 17 points, cut into squares of nine points,
 // four of them in each bigger square. For every shadow and mark the engine moves
@@ -147,10 +147,9 @@ static int apply_ground(struct image *img)
 	return patch_jump(img, fn, &h_ground);
 #endif
 }
-const struct guest_patch patch_source2024_ground_shadows = {
-	.library = "engine.dylib",
-	.sha256 = "f6054951bdde6c4ec0c62654c075d8fb65321628da2e62e35d01785718a2bd71",
-	.game = "Half-Life 2 (Nov 2024 build)",
-	.what = "shadows and marks on uneven ground cost a fraction of the time",
-	.apply = apply_ground,
-};
+#define GROUND(name, hash, title) \
+	const struct guest_patch name = { .library = "engine.dylib", .sha256 = hash, .game = title, \
+		.what = "shadows and marks on uneven ground cost a fraction of the time", .apply = apply_ground }
+GROUND(patch_source2024_ground_shadows, "f6054951bdde6c4ec0c62654c075d8fb65321628da2e62e35d01785718a2bd71", "Half-Life 2 (Nov 2024 build)");
+GROUND(patch_css2017_ground_shadows, "e141ccff27ac884b6335daecac64f6a1bedd6a71452d60b8100598519d51391b", "Counter-Strike: Source (2017 build)");
+GROUND(patch_tf2_ground_shadows, "804a648072c169980644d5bc49f497580e8402416135ee60de759fd6ca149be9", "Team Fortress 2");

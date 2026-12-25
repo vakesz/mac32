@@ -1,5 +1,5 @@
-// Source engine, Nov 2024 Mac builds (Half-Life 2, its episodes, Lost Coast):
-// finding a setting by its name.
+// Source engine (Half-Life 2 with its episodes and Lost Coast, Counter-Strike: Source,
+// Team Fortress 2): finding a setting by its name.
 //
 // CCvar::FindCommandBase goes through the list of all settings and compares each
 // name. The engine does this twice in every frame just to draw the menus and the
@@ -70,10 +70,9 @@ static int apply(struct image *img)
 	       (find = patch_take_over(img, "__ZN5CCvar15FindCommandBaseEPKc", &h_find));
 }
 
-const struct guest_patch patch_source2024_cvars = {
-	.library = "libvstdlib.dylib",
-	.sha256 = "0305b99d8d3ce20b47aa07356cced03c3e9383be9b20b06cd474c75a7e2a079f",
-	.game = "Half-Life 2, its episodes and Lost Coast (Nov 2024 build)",
-	.what = "finds a setting by its name at once",
-	.apply = apply,
-};
+#define CVARS(name, hash, title) \
+	const struct guest_patch name = { .library = "libvstdlib.dylib", .sha256 = hash, .game = title, \
+		.what = "finds a setting by its name at once", .apply = apply }
+CVARS(patch_hl2_cvars, "0305b99d8d3ce20b47aa07356cced03c3e9383be9b20b06cd474c75a7e2a079f", "Half-Life 2, its episodes and Lost Coast (Nov 2024 build)");
+CVARS(patch_css2017_cvars, "e487859f5a5444d8c3eaafeec745dc4fb51aed22d94d5213710e73c7433f9d69", "Counter-Strike: Source (2017 build)");
+CVARS(patch_tf2_cvars, "af644f758c10bcd8dd49d46df931cb0792e223b0f5c3b3a0031cf7cf01910f78", "Team Fortress 2 (Jan 2024 build)");

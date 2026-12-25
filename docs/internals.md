@@ -303,12 +303,24 @@ neighbors overlap by one pixel.
 - The campaign saves by itself at every checkpoint, in the middle of play.
   `patches/source2024_saves.c` writes plain fields itself and knows the usual ways to
   see that a field is empty. `src/steam.c` tells Steam from a thread of its own that a
-  batch of files begins or ends. `patches/source2024_ground.c`
+  batch of files begins or ends. `patches/source_ground.c` (in all three games)
   finds the parts of uneven ground that a shadow or mark touches. Built with
-  `make app CC="clang -DCHECK_PATCHES"` (after removing their objects), both also run
-  the game's code and report any difference in the log.
+  `make app CC="clang -DCHECK_PATCHES"` (after removing their objects), these two and
+  `patches/source_bones.c` also run the game's code and report any difference in the log.
 - The engine looks settings up by name in every frame, through the list of all of them.
-  `patches/source2024_cvars.c` remembers the ones it found until settings are removed.
+  `patches/source_cvars.c` remembers the ones it found until settings are removed.
+- `patches/source_bones.c` (also for Counter-Strike: Source and Team Fortress 2) works
+  out the poses of characters. The game can do the models it drew in the last frame on
+  its other threads, before they are needed; the setting for that is hidden and off, and
+  the patch switches it on. Models whose bones the camera's setup needs even earlier are
+  done by all threads right before it. The sums for each bone come from
+  `guest/fastlibc.c`.
+- A 32-bit function returns a float in an x87 register, and Rosetta emulates those. In
+  every game but Counter-Strike 1.6 and Half-Life, `src/textfix.c` turns a call of the
+  math library whose result is stored at once into a jump to the same sum in SSE2.
+- Counter-Strike: Source sets the cursor in every frame. `src/objc.m` leaves it at that
+  while the cursor and its rectangle stay the same; making the rectangle anew costs
+  1.5 ms.
 - Source asks all through a frame how many pixels of each glowing light are
   visible. `src/gl_special.c` fetches these answers together at the start of a
   frame, for the frame before last and older. Until then the game hears "not ready"
@@ -335,13 +347,11 @@ neighbors overlap by one pixel.
   any name in `tf/custom`.
 - It has the names of all players filtered by Steam every frame. `src/steam.c`
   keeps the answers for about ten seconds.
-- `patches/tf2_client.c` sends bone rotations, the sorting of particles, the
-  search for item attributes and the comparison of names to `guest/fastlibc.c`.
-  `patches/tf2_fonts.c` does the same for the search for each drawn character.
-- The game can work out the bones of the models it drew in the last frame on its
-  other threads. The setting for that is hidden and off; `patches/tf2_client.c`
-  switches it on. More worker threads than its own three (`-threads`) make the
-  slowest frames slower.
+- `patches/tf2_client.c` sends the sorting of particles, the search for item
+  attributes and the comparison of names to `guest/fastlibc.c`.
+  `patches/source_fonts.c` does the same for the search for each drawn character, also
+  in Counter-Strike: Source.
+- More worker threads than its own three (`-threads`) make the slowest frames slower.
 - `patches/tf2_textures.c` leaves out clearing the memory of a texture that is
   overwritten right after.
 - Its options for more threads (`r_threaded_renderables`, `snd_mix_async` and

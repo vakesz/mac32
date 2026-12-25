@@ -264,6 +264,23 @@ unsigned mac32_fast_find_glyph(const struct tree *t, const unsigned *key)	// ord
 	return i;
 }
 
+// COSXFont::kerned_abc_cache_t: a character, the one before and the one after
+struct kerned_node { struct links l; int ch[3], abc[2]; };
+unsigned mac32_fast_find_kerned_width(const struct tree *t, const int *key)
+{
+	const struct kerned_node *nodes = (const void *)t->nodes, *n;
+	const unsigned at = slot((unsigned)t ^ (unsigned)key[0], (unsigned)key[1] * 31 + (unsigned)key[2]);
+	unsigned i = MEMO[at];
+	if (i < t->total && t->root != 0xffff && nodes[i].ch[0] == key[0] && nodes[i].ch[1] == key[1] && nodes[i].ch[2] == key[2] && nodes[i].l.left != i) return i;
+	for (i = t->root; i != 0xffff;) {
+		n = &nodes[i];
+		const int k = key[0] != n->ch[0] ? 0 : key[1] != n->ch[1] ? 1 : 2;
+		if (key[k] == n->ch[k]) { MEMO[at] = (unsigned short)i; break; }
+		i = key[k] < n->ch[k] ? n->l.left : n->l.right;
+	}
+	return i;
+}
+
 // The client's ConcatTransforms (drawing only), with the arithmetic of concat_transforms in patches/goldsrc_client_math.c.
 void mac32_fast_concat_transforms(const float a[3][4], const float b[3][4], float out[3][4])
 {
@@ -1092,6 +1109,21 @@ float mac32_fast_atan2f(float y, float x) { return (float)angle_of(y, x); }
 
 double mac32_fast_pow(double x, double y) { return arm_pow(x, y); }
 float mac32_fast_powf(float x, float y) { return (float)arm_pow(x, y); }
+
+// The same with the answer in %xmm0, for src/textfix.c.
+__m128d mac32_fast_sin_xmm(double x) { return _mm_set_sd(sine(x)); }
+__m128d mac32_fast_cos_xmm(double x) { return _mm_set_sd(cosine(x)); }
+__m128 mac32_fast_sinf_xmm(float x) { return _mm_set_ss((float)sine(x)); }
+__m128 mac32_fast_cosf_xmm(float x) { return _mm_set_ss((float)cosine(x)); }
+__m128d mac32_fast_asin_xmm(double x) { return _mm_set_sd(arcsine(x)); }
+__m128d mac32_fast_acos_xmm(double x) { return _mm_set_sd(arccosine(x)); }
+__m128d mac32_fast_atan2_xmm(double y, double x) { return _mm_set_sd(angle_of(y, x)); }
+__m128 mac32_fast_atan2f_xmm(float y, float x) { return _mm_set_ss((float)angle_of(y, x)); }
+__m128d mac32_fast_pow_xmm(double x, double y) { return _mm_set_sd(arm_pow(x, y)); }
+__m128d mac32_fast_floor_xmm(double x) { return _mm_set_sd(whole(x, 0)); }
+__m128d mac32_fast_ceil_xmm(double x) { return _mm_set_sd(whole(x, 1)); }
+__m128 mac32_fast_floorf_xmm(float x) { return _mm_set_ss((float)whole(x, 0)); }
+__m128 mac32_fast_ceilf_xmm(float x) { return _mm_set_ss((float)whole(x, 1)); }
 double mac32_fast_exp(double x) { return arm_exp(x); }
 float mac32_fast_expf(float x) { return (float)arm_exp(x); }
 double mac32_fast_log(double x) { return arm_log(x); }
@@ -1099,7 +1131,7 @@ float mac32_fast_logf(float x) { return (float)arm_log(x); }
 double mac32_fast_log10(double x) { return arm_log10(x); }
 float mac32_fast_log10f(float x) { return (float)arm_log10(x); }
 
-// Quaternions as Team Fortress 2 turns them (patches/tf2_client.c): the same sums, products
+// Quaternions as Team Fortress 2 turns them (patches/source_bones.c): the same sums, products
 // and order of reads and writes, as the result may be one of the arguments
 int mac32_fast_quaternion_align(const float *p, const float *q, float *out)
 {
@@ -1110,6 +1142,29 @@ int mac32_fast_quaternion_align(const float *p, const float *q, float *out)
 	if (apart > together) for (int i = 0; i < 4; i++) out[i] = -q[i];
 	else if (out != q) for (int i = 0; i < 4; i++) out[i] = q[i];
 	return 0;
+}
+// Roll, pitch and yaw, each float worked out from floats as the game does
+void mac32_fast_angle_quaternion(const float *angles, float *out)
+{
+	const double half[3] = { angles[0] * 0.5f, angles[1] * 0.5f, angles[2] * 0.5f };
+	float sr, sp, sy, cr, cp, cy;
+	if (__builtin_fabs(half[0]) < 256 && __builtin_fabs(half[1]) < 256 && __builtin_fabs(half[2]) < 256) {
+		__m128d s, c;
+		sines_and_cosines(_mm_loadu_pd(half), &s, &c);
+		sr = (float)_mm_cvtsd_f64(s), sp = (float)_mm_cvtsd_f64(_mm_unpackhi_pd(s, s));
+		cr = (float)_mm_cvtsd_f64(c), cp = (float)_mm_cvtsd_f64(_mm_unpackhi_pd(c, c));
+		sines_and_cosines(_mm_set1_pd(half[2]), &s, &c);
+		sy = (float)_mm_cvtsd_f64(s), cy = (float)_mm_cvtsd_f64(c);
+	} else {
+		mac32_fast_sincos(half, &sr, &cr);
+		mac32_fast_sincos(half + 1, &sp, &cp);
+		mac32_fast_sincos(half + 2, &sy, &cy);
+	}
+	const float rp = sr * cp, pr = cr * sp, cc = cr * cp, ss = sr * sp;
+	out[0] = rp * cy - pr * sy;
+	out[1] = pr * cy + rp * sy;
+	out[2] = cc * sy - ss * cy;
+	out[3] = cc * cy + ss * sy;
 }
 void mac32_fast_quaternion_slerp_no_align(const float *p, const float *q, float t, float *out)
 {

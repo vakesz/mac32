@@ -1,6 +1,7 @@
-// Team Fortress 2, January 2024: vguimatsurface.dylib looks up each character it draws in
-// two trees and calls a function for up to two comparisons on each level. The searches of
-// guest/fastlibc.c, made for the same trees of Counter-Strike 1.6, remember the place.
+// Team Fortress 2 and Counter-Strike: Source: vguimatsurface.dylib looks up each character
+// it draws in two or three trees and calls a function for up to two comparisons on each
+// level. The searches of guest/fastlibc.c, made for the same trees of Counter-Strike 1.6,
+// remember the place.
 #include "../src/patches.h"
 #include <string.h>
 
@@ -40,4 +41,33 @@ const struct guest_patch patch_tf2_fonts = {
 	.game = "Team Fortress 2",
 	.what = "characters are found without calls",
 	.apply = apply,
+};
+
+// Here each search is a function of its own.
+static int apply_css(struct image *img)
+{
+	static const char *const functions[][2] = {
+		{ "__ZNK10CUtlRBTreeIN17CFontTextureCache12CacheEntry_tEtPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_tEtEE4FindES3_", "_find_glyph" },
+		{ "__ZNK10CUtlRBTreeIN8COSXFont11abc_cache_tEtPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_tEtEE4FindES3_", "_find_char_width" },
+		{ "__ZNK10CUtlRBTreeIN8COSXFont18kerned_abc_cache_tEtPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_tEtEE4FindES3_", "_find_kerned_width" },
+	};
+	enum { N = sizeof functions / sizeof *functions };
+	g32 at[N], to[N];
+	for (int i = 0; i < N; i++)
+		if (!(at[i] = macho_local_sym(img, functions[i][0])) || !(to[i] = fastlibc_code_for(functions[i][1], NULL))) return 0;
+	for (int i = 0; i < N; i++) {
+		const g32 rel = to[i] - (at[i] + 5);
+		uint8_t *p = G2H(at[i]);
+		p[0] = 0xe9;
+		memcpy(p + 1, &rel, 4);
+	}
+	return 1;
+}
+
+const struct guest_patch patch_css2017_fonts = {
+	.library = "vguimatsurface.dylib",
+	.sha256 = "6e173d476e78d36407bc4705906360e1ccc2a144067d07e5bc22d2f29b582de6",
+	.game = "Counter-Strike: Source (2017 build)",
+	.what = "characters are found without calls",
+	.apply = apply_css,
 };
