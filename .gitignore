@@ -6,6 +6,7 @@
 /dist/
 /.deps/
 guest/cxxrt/obj/
+guest/**/*.dylib
 tools/winid
 tools/probe/probe
 *.o

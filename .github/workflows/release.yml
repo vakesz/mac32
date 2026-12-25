@@ -19,6 +19,7 @@ jobs:
     runs-on: macos-26
     env:
       LLVM: ${{ github.workspace }}/.deps/llvm-project
+      CCTOOLS: ${{ github.workspace }}/.deps/cctools-port
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -40,6 +41,9 @@ jobs:
 
       - name: Fetch the LLVM sources
         run: tools/get-llvm.sh
+
+      - name: Build a linker for i386 if Xcode's has lost it
+        run: tools/get-ld64.sh
 
       - name: Build
         run: make -j"$(sysctl -n hw.ncpu)" VERSION=${{ steps.version.outputs.version }}

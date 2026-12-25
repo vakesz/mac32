@@ -62,6 +62,7 @@ tools, and Counter-Strike 1.6 installed through Steam.
 git clone https://github.com/vakesz/mac32.git
 cd mac32
 tools/get-llvm.sh     # LLVM's libunwind and libc++abi sources, about 40 MB
+tools/get-ld64.sh     # Apple's older linker, for an Xcode that cannot link 32-bit code
 make
 bin/mac32 selftest gl
 ```
