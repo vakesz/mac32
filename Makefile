@@ -32,6 +32,11 @@ $(PRESENT): src/present.c
 build/%.o: src/% $(wildcard src/*.h) | build
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# The small library functions as 32-bit machine code.
+src/fastlibc.h: guest/fastlibc.c tools/gen-fastlibc.py patches/bone_math.h patches/water.h $(wildcard third_party/arm/*.h)
+	python3 tools/gen-fastlibc.py > /dev/null
+build/fastlibc.c.o: src/fastlibc.h
+
 build/patches/%.o: patches/% $(wildcard src/*.h patches/*.h) | build
 	@mkdir -p build/patches
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -96,7 +101,7 @@ test-x87-render:
 
 # patches/goldsrc_exact.c against the engine's own code: not one bit may differ.
 EXACT_TEST = /private/tmp/mac32-test-goldsrc-exact
-test-goldsrc-exact:
+test-goldsrc-exact: src/fastlibc.h
 	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-exact.c src/x87sse.c src/tramp.s -o $(EXACT_TEST)
 	codesign --force --sign - $(EXACT_TEST)
@@ -105,7 +110,7 @@ test-goldsrc-exact:
 
 # patches/goldsrc_light.c against the engine's own code at 53 bits and the copies it replaces: not one bit may differ.
 LIGHT_TEST = /private/tmp/mac32-test-goldsrc-light
-test-goldsrc-light:
+test-goldsrc-light: src/fastlibc.h
 	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-light.c src/x87sse.c src/tramp.s -o $(LIGHT_TEST)
 	codesign --force --sign - $(LIGHT_TEST)
@@ -114,7 +119,7 @@ test-goldsrc-light:
 
 # patches/goldsrc_water.c against the engine's own loop: not one bit may differ at 53-bit precision.
 WATER_TEST = /private/tmp/mac32-test-goldsrc-water
-test-goldsrc-water:
+test-goldsrc-water: src/fastlibc.h
 	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-water.c src/x87sse.c src/tramp.s -o $(WATER_TEST)
 	codesign --force --sign - $(WATER_TEST)
@@ -168,7 +173,7 @@ test-char-width:
 
 # patches/goldsrc_x87_exact.c against the libraries as shipped: not one bit may differ.
 GOLDSRC_X87_EXACT_TEST = /private/tmp/mac32-test-goldsrc-x87-exact
-test-goldsrc-x87-exact:
+test-goldsrc-x87-exact: src/fastlibc.h
 	xcrun clang -arch x86_64 -O2 $(WARN) -Werror -Wl,-pagezero_size,0x1000 \
 	  tools/test-goldsrc-x87-exact.c src/x87sse.c src/tramp.s -o $(GOLDSRC_X87_EXACT_TEST)
 	codesign --force --sign - $(GOLDSRC_X87_EXACT_TEST)
@@ -215,6 +220,7 @@ app: mac32 guest
 	  '<string>public.unix-executable</string></array></dict></array>' \
 	  '</dict></plist>' > $(APP)/Contents/Info.plist
 	@echo "codesign $(APP)"
+	@said=$$(codesign -s - --force $(APP)/Contents/MacOS/guest/*.dylib 2>&1) || { echo "$$said" >&2; exit 1; }
 	@said=$$(codesign -s - --force $(APP) 2>&1) || { echo "$$said" >&2; exit 1; }
 .PHONY: app
 
