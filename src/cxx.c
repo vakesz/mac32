@@ -6,7 +6,7 @@
 
 static g32 w_new(uint32_t n)
 {
-	g32 p = gmalloc(n);
+	g32 p = gmalloc_refill(n);
 	if (!p) die("guest operator new(%u) failed", n);
 	return p;
 }
@@ -99,9 +99,9 @@ static struct hfn cxx[] = {
 	G("_mac32_host_add1", st_add1, "i:i"), R("_mac32_host_callback", t_st_callback),
 	G("__Znwm", w_new, "p:u"), G("__Znam", w_new, "p:u"),
 	G("__Znwj", w_new, "p:u"), G("__Znaj", w_new, "p:u"),	// operator new(unsigned int)
-	G("__ZdlPv", gfree, "v:p"), G("__ZdaPv", gfree, "v:p"),
-	G("__ZnwmRKSt9nothrow_t", gmalloc, "p:up"), G("__ZnamRKSt9nothrow_t", gmalloc, "p:up"),
-	G("__ZdlPvRKSt9nothrow_t", gfree, "v:pp"), G("__ZdaPvRKSt9nothrow_t", gfree, "v:pp"),
+	G("__ZdlPv", gfree_spill, "v:p"), G("__ZdaPv", gfree_spill, "v:p"),
+	G("__ZnwmRKSt9nothrow_t", gmalloc_refill, "p:up"), G("__ZnamRKSt9nothrow_t", gmalloc_refill, "p:up"),
+	G("__ZdlPvRKSt9nothrow_t", gfree_spill, "v:pp"), G("__ZdaPvRKSt9nothrow_t", gfree_spill, "v:pp"),
 	R("___cxa_atexit", t_cxa_atexit), R("_atexit", t_atexit),
 	R("___cxa_guard_acquire", t_guard_acquire), R("___cxa_guard_release", t_guard_release),
 	R("___cxa_guard_abort", t_guard_abort),

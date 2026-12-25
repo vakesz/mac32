@@ -1033,6 +1033,13 @@ int mac32_fast_OSAtomicAdd32(int n, volatile int *p) { return __sync_add_and_fet
 int mac32_fast_OSAtomicIncrement32(volatile int *p) { return __sync_add_and_fetch(p, 1); }
 int mac32_fast_OSAtomicDecrement32(volatile int *p) { return __sync_sub_and_fetch(p, 1); }
 int mac32_fast_OSAtomicCompareAndSwap32(int old, int new, volatile int *p) { return __sync_bool_compare_and_swap(p, old, new); }
+int mac32_fast_OSAtomicCompareAndSwap64(long long old, long long new, volatile long long *p)
+{
+	unsigned lo = old, hi = old >> 32;
+	unsigned char same;
+	__asm__ volatile("lock cmpxchg8b %1; sete %0" : "=q"(same), "+m"(*p), "+a"(lo), "+d"(hi) : "b"((unsigned)new), "c"((unsigned)(new >> 32)) : "cc");
+	return same;
+}
 void mac32_fast_OSMemoryBarrier(void) { __sync_synchronize(); }
 
 // ---- small math ---------------------------------------------------------------

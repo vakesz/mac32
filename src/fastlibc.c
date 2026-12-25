@@ -288,6 +288,8 @@ g32 fastlibc_wrap(const char *name, g32 (*stub)(struct hfn *), g32 fallback)
 		return thread_word(name, fallback);
 	static const struct { const char *name, *code; int nargs, pointer; } either[] = {
 		{ "_malloc", "_malloc", 1, 1 }, { "_free", "_free", 1, 0 },
+		{ "__Znwm", "_malloc", 1, 1 }, { "__Znam", "_malloc", 1, 1 }, { "__Znwj", "_malloc", 1, 1 }, { "__Znaj", "_malloc", 1, 1 },	// new
+		{ "__ZdlPv", "_free", 1, 0 }, { "__ZdaPv", "_free", 1, 0 },	// delete
 		{ "_sscanf", "_sscanf_3i", 5, 0 },
 		{ "_pthread_mutex_lock", "_pthread_mutex_lock", 1, 0 }, { "_pthread_mutex_trylock", "_pthread_mutex_trylock", 1, 0 },
 		{ "_pthread_mutex_unlock", "_pthread_mutex_unlock", 1, 0 },
@@ -678,6 +680,17 @@ int fastlibc_test(void)
 	// strstr, wcschr, atoi, ___maskrune, mbstowcs against host libc
 	g32 f_strstr = host_lookup("_strstr"), f_wcschr = host_lookup("_wcschr"), f_atoi = host_lookup("_atoi");
 	g32 f_maskrune = host_lookup("___maskrune"), f_mbstowcs = host_lookup("_mbstowcs");
+	{
+		const g32 word = gmalloc(8), swap = host_lookup("_OSAtomicCompareAndSwap64Barrier"), make = host_lookup("__Znwm"), drop = host_lookup("__ZdlPv");
+		const uint64_t was = 0x123456789abcdef0ull, new = 0xfedcba9800000001ull;
+		*(uint64_t *)G2H(word) = was;
+		for (int i = 0; i < 2; i++)		// the second time another number is there
+			if ((g32)gcall(swap, 5, (g32)was, (g32)(was >> 32), (g32)new, (g32)(new >> 32), word) != !i || *(uint64_t *)G2H(word) != new) BAD("OSAtomicCompareAndSwap64 %d is wrong", i);
+		gfree(word);
+		g32 had[300];
+		for (uint32_t i = 0; i < 300; i++) if (!(had[i] = (g32)gcall(make, 1, i * 8)) || gmalloc_size(had[i]) < i * 8) BAD("operator new(%u) is too short", i * 8);
+		for (int i = 0; i < 300; i++) gcall(drop, 1, had[i]);
+	}
 	for (int run = 0; run < 20000; run++) {
 		char *h = G2H(page + 4096 - 128), *nd = G2H(page);
 		unsigned hlen = RND(100), nlen = RND(12);
