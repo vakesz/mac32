@@ -12,6 +12,8 @@
 #import <CoreText/CoreText.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <pthread.h>
+#include <stddef.h>
+#include <sys/mman.h>
 #include "thunks.h"
 
 #define U32(a) (*(uint32_t *)G2H(a))
@@ -28,15 +30,13 @@ struct sfont {
 	uint32_t cap, n;
 };
 static pthread_mutex_t lk = PTHREAD_MUTEX_INITIALIZER;
-static struct { g32 obj; struct sfont *f; } objs[4096];
-static int nobjs;
 static g32 vtable;
 
-static struct sfont *F(g32 obj)
-{
-	for (int i = 0; i < nobjs; i++) if (objs[i].obj == obj) return objs[i].f;
-	return NULL;
-}
+// The game's object: the vtable, the values a game asks for again and again for every
+// letter it draws, which its own code reads (guest_getter), and where the font is.
+struct gfont { g32 vtable; int height, flags, underlined; struct sfont *f; };
+#define OBJ(obj) ((struct gfont *)G2H(obj))
+#define F(obj) (OBJ(obj)->f)
 
 // The game's own fonts (resource/*.ttf: HalfLife2, hl2crosshairs, ...): the
 // Mac build never registers them, so register every one under the game folder
@@ -182,15 +182,9 @@ static void s_dtor(uint32_t *args, struct hres *r)
 {
 	(void)r;
 	pthread_mutex_lock(&lk);
-	for (int i = 0; i < nobjs; i++)
-		if (objs[i].obj == A(0)) {
-			struct sfont *f = objs[i].f;
-			if (f->ct) CFRelease(f->ct);
-			free(f->cache);
-			free(f);
-			objs[i] = objs[--nobjs];
-			break;
-		}
+	struct sfont *f = F(A(0));
+	F(A(0)) = NULL;
+	if (f) { CFRelease(f->ct); free(f->cache); free(f); }
 	pthread_mutex_unlock(&lk);
 }
 static void s_delete(uint32_t *args, struct hres *r) { s_dtor(args, r); gfree(A(0)); }
@@ -208,11 +202,7 @@ static void s_create(uint32_t *args, struct hres *r)
 	pthread_mutex_lock(&lk);
 	struct sfont *old = F(A(0));
 	if (old) { CFRelease(old->ct); free(old->cache); free(old); }
-	int i = 0;
-	while (i < nobjs && objs[i].obj != A(0)) i++;
-	if (i == nobjs) { if (nobjs == 4096) die("srcfont: too many fonts"); nobjs++; }
-	objs[i].obj = A(0);
-	objs[i].f = f;
+	*OBJ(A(0)) = (struct gfont){ vtable, f->height, f->flags, (f->flags & FONTFLAG_UNDERLINE) != 0, f };
 	pthread_mutex_unlock(&lk);
 	LOG("srcfont: %s tall %d weight %d flags %#x -> height %d ascent %d\n", name, f->tall, f->weight, f->flags, f->height, f->ascent);
 	RET(1);
@@ -289,12 +279,9 @@ static void s_kerned(uint32_t *args, struct hres *r)
 }
 #define GETTER(fn, expr) static void fn(uint32_t *args, struct hres *r) { \
 	pthread_mutex_lock(&lk); struct sfont *f = F(A(0)); RET(f ? (uint32_t)(expr) : 0); pthread_mutex_unlock(&lk); }
-GETTER(s_height, f->height)
 GETTER(s_height_req, f->tall)
 GETTER(s_ascent, f->ascent)
 GETTER(s_maxwide, f->maxwide)
-GETTER(s_flags, f->flags)
-GETTER(s_underlined, (f->flags & FONTFLAG_UNDERLINE) != 0)
 GETTER(s_name, f->gname)
 static void s_unknown(uint32_t *args, struct hres *r)
 {
@@ -303,12 +290,24 @@ static void s_unknown(uint32_t *args, struct hres *r)
 	RET(0);
 }
 
+// a function in the game's own code that returns a value of the object
+static g32 guest_getter(size_t offset)
+{
+	const uint8_t code[] = { 0x8b, 0x44, 0x24, 0x04, 0x8b, 0x40, (uint8_t)offset, 0xc3 };	// movl 4(%esp), %eax; movl offset(%eax), %eax; ret
+	static g32 at;
+	if (!at) at = low_pages(4096, PROT_READ | PROT_WRITE | PROT_EXEC);
+	memcpy(G2H(at), code, sizeof code);
+	at += 16;
+	return at - 16;
+}
+
+enum { HEIGHT = 8, FLAGS = 12, UNDERLINED = 13 };	// answered by the game's own code
 static struct hfn slots[] = {
 	R("srcfont::~dtor", s_dtor), R("srcfont::delete", s_delete), R("srcfont::Create", s_create),
 	R("srcfont::GetCharRGBA", s_char_rgba), R("srcfont::IsEqualTo", s_is_equal), R("srcfont::IsValid", s_true),
-	R("srcfont::GetCharABCWidths", s_abc), R("srcfont::slot7", s_unknown), R("srcfont::GetHeight", s_height),
+	R("srcfont::GetCharABCWidths", s_abc), R("srcfont::slot7", s_unknown), R("srcfont::GetHeight", s_unknown),
 	R("srcfont::GetHeightRequested", s_height_req), R("srcfont::GetAscent", s_ascent),
-	R("srcfont::GetMaxCharWidth", s_maxwide), R("srcfont::GetFlags", s_flags), R("srcfont::GetUnderlined", s_underlined),
+	R("srcfont::GetMaxCharWidth", s_maxwide), R("srcfont::GetFlags", s_unknown), R("srcfont::GetUnderlined", s_unknown),
 	R("srcfont::GetName", s_name), R("srcfont::GetFamilyName", s_name), R("srcfont::slot16", s_unknown),
 	R("srcfont::GetKernedCharWidth", s_kerned), R("srcfont::usable", s_true),
 	R("srcfont::slot19", s_unknown), R("srcfont::slot20", s_unknown), R("srcfont::slot21", s_unknown),
@@ -322,10 +321,12 @@ g32 srcfont_new(uint32_t name, uint32_t tall, uint32_t weight, uint32_t blur, ui
 		int n = (int)(sizeof slots / sizeof slots[0]);
 		g32 vt = gcalloc((uint32_t)n + 2, 4);		// offset-to-top, typeinfo, then the slots
 		for (int i = 0; i < n; i++) U32(vt + 8 + 4 * (g32)i) = hfn_stub(&slots[i]);
+		U32(vt + 8 + 4 * HEIGHT) = guest_getter(offsetof(struct gfont, height));
+		U32(vt + 8 + 4 * FLAGS) = guest_getter(offsetof(struct gfont, flags));
+		U32(vt + 8 + 4 * UNDERLINED) = guest_getter(offsetof(struct gfont, underlined));
 		vtable = vt + 8;
 	}
 	g32 obj = gcalloc(1, 64);
-	U32(obj) = vtable;
 	uint32_t a[7] = { obj, name, tall, weight, blur, scanlines, flags };
 	struct hres r = { 0 };
 	s_create(a, &r);

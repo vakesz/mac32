@@ -307,6 +307,8 @@ neighbors overlap by one pixel.
   finds the parts of uneven ground that a shadow or mark touches. Built with
   `make app CC="clang -DCHECK_PATCHES"` (after removing their objects), both also run
   the game's code and report any difference in the log.
+- The engine looks settings up by name in every frame, through the list of all of them.
+  `patches/source2024_cvars.c` remembers the ones it found until settings are removed.
 - Source asks all through a frame how many pixels of each glowing light are
   visible. `src/gl_special.c` fetches these answers together at the start of a
   frame, for the frame before last and older. Until then the game hears "not ready"
