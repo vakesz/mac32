@@ -280,12 +280,14 @@ out.append('')
 out.append(f'void thunks_{fw["table"]}_init(void) {{ REGISTER({fw["table"]}); }}')
 Path(fw['out']).write_text('\n'.join(out) + '\n')
 
-# drop entries the 64-bit SDK does not declare or marks unavailable
+# drop entries the 64-bit SDK does not declare or marks unavailable, and those newer
+# than macOS 10.14: it was the last to run 32-bit programs, so none can ask for them
 for _ in range(20):
-    r = subprocess.run(['clang', '-arch', 'x86_64', '-fsyntax-only', '-ferror-limit=0', '-w', '-Isrc', fw['out']], capture_output=True, text=True, check=False)
+    r = subprocess.run(['clang', '-arch', 'x86_64', '-fsyntax-only', '-ferror-limit=0', '-Wno-everything',
+                        '-mmacosx-version-min=10.14', '-Werror=unguarded-availability', '-Isrc', fw['out']], capture_output=True, text=True, check=False)
     bad = set(re.findall(r"(?:undeclared (?:function|identifier)|is unavailable|incompatible pointer|"
                          r"incompatible integer).*?'(\w+)'", r.stderr))
-    bad |= set(re.findall(r"'(\w+)' is unavailable", r.stderr))
+    bad |= set(re.findall(r"'(\w+)' is (?:unavailable|only available on)", r.stderr))
     if not bad:
         break
     lines = Path(fw['out']).read_text().split('\n')
