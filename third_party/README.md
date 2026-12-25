@@ -8,9 +8,13 @@
 
   Their MIT license and copyright notice are in `LICENSE-Steamworks.NET.txt`.
 
-- `guest/cxxrt/build.sh` builds LLVM's libunwind and libc++abi (llvmorg-17.0.6,
-  Apache-2.0 WITH LLVM-exception) for i386 from a checkout you provide; no LLVM
-  source is kept in this repository.
+- `guest/cxxrt/build.sh` and `build-libcxx.sh` build LLVM's libunwind, libc++abi and
+  libc++ (llvmorg-17.0.6, Apache-2.0 WITH LLVM-exception) for i386 from the sources
+  that `tools/get-llvm.sh` fetches. None are kept in this repository.
+
+- `tools/get-ld64.sh` fetches and builds Apple's ld64 957.1 (APSL-2.0) from
+  [cctools-port](https://github.com/tpoechtrager/cctools-port) to link the libraries in
+  `guest/`. It is only a build tool: nothing of it is in this repository or in the app.
 
 - `arm/` holds `pow` of [Arm's optimized-routines](https://github.com/ARM-software/optimized-routines)
   at 6af9c3f (MIT OR Apache-2.0 WITH LLVM-exception), adapted. `guest/fastlibc.c`

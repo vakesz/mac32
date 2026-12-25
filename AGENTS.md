@@ -36,7 +36,8 @@
 
 ## Build and install
 
-- Use `make app`, relevant parity tests, and `bin/mac32 selftest gl` on the signed build. Xcode 27 cannot link i386: run `tools/get-ld64.sh` once, and `make` links the libraries in `guest/` with that linker. They are never committed, and neither is `src/fastlibc.h`, which `make` compiles from `guest/fastlibc.c`.
+- Use `make app`, relevant parity tests, and `bin/mac32 selftest gl` on the signed build. Xcode 27 cannot link i386: run `tools/get-llvm.sh` and `tools/get-ld64.sh` once, and `make` links the libraries in `guest/` with that linker. They are never committed, and neither is `src/fastlibc.h`, which `make` compiles from `guest/fastlibc.c`.
+- Every push to `master` publishes a new download (`.github/workflows/release.yml`), so push only tested work and check that the run passes.
 - Install only verified work. Replace `/Applications/Mac32.app` with the tested bundle and keep no backup copies of it on this Mac (git can rebuild any version), verify signature and binary identity, and confirm the desktop CS launcher uses it. Never leave a copied executable unsigned.
 
 ## Instructions

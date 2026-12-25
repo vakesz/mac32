@@ -3,6 +3,24 @@
 What someone changing the engine needs to know. The [README](../README.md) has
 the overview.
 
+## Building and releases
+
+- Nothing compiled is kept in git. `make` builds the libraries in `guest/` and
+  `src/fastlibc.h`, the machine code of `guest/fastlibc.c` as a C array.
+- Xcode 27 compiles i386 code but cannot link it. `tools/get-ld64.sh` builds Apple's
+  older ld64 for that. It reads no `.tbd` files, so `guest/Makefile` turns them into
+  small stub libraries, and it leaves its output unsigned, so `make app` signs the
+  libraries before the app.
+- `.github/workflows/release.yml` builds every push to `master`, runs the self-test
+  without OpenGL, and replaces the download of the release `latest`. A tag such as
+  `v0.2` makes a release of its own. No game is on that machine, so the parity tests
+  only run on a Mac that has them.
+- A program starts only on the macOS it was built for, or newer:
+  `MACOSX_DEPLOYMENT_TARGET`, or else the version of the Mac that builds it. Releases
+  are built for macOS 15.
+- The app has only an ad-hoc signature and is not notarized, which needs a paid Apple
+  developer account.
+
 ## Rosetta and the mode switch
 
 - The host is an x86_64 program under Rosetta 2. Rosetta runs 32-bit code once
@@ -70,8 +88,9 @@ the overview.
   `ATSLayoutRecord` and `TMTask` are packed to 2 bytes, Steam's callbacks to 4.
 - `tools/gen_gl.py`, `tools/gen_api.py` and `tools/gen_steam.py` generate the
   OpenGL, CoreGraphics/CoreFoundation/Carbon and Steam tables. A function
-  written by hand wins over a generated one. `tools/wanted.txt` lists the names
-  `gen_api.py` looks for.
+  written by hand wins over a generated one. `tools/wanted.txt` lists the Carbon names
+  `gen_api.py` looks for. It leaves out functions newer than macOS 10.14, the last to
+  run 32-bit programs.
 - `src/libc3.c` answers for parts that are not bridged, such as Carbon events, with an
   ordinary failure instead of stopping the program.
 
@@ -125,7 +144,7 @@ the overview.
   `__cxa_atexit` does not run at the end either: on a Mac it runs at the close,
   while the libraries it needs still work.
 - Exceptions and RTTI are LLVM's libunwind and libc++abi built for i386
-  (`guest/cxxrt/build.sh`). `guest/rtstring.c` and `guest/iostream.cpp` match the
+  (`guest/cxxrt/build.sh`), and `/usr/lib/libc++.1.dylib` is its libc++. `guest/rtstring.c` and `guest/iostream.cpp` match the
   memory layout of GCC 4's strings and streams, which programs partly inline.
 
 ## Counter-Strike 1.6 and Half-Life

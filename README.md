@@ -38,12 +38,15 @@ This version is developed mainly for Counter-Strike 1.6.
   game down and cause more long frames.
 
 Half-Life's single player runs too. The libraries Steam ships for it crash on most
-maps within seconds, and mac32 repairs them in memory. In three recorded fights
-it draws about 240 to 340 FPS with V-Sync off, and 99% of frames take less than
-8 ms. The game's own settings hold it lower: V-Sync, and `fps_max` in its console.
+maps within seconds, and mac32 repairs them in memory. In a recorded playthrough of
+the whole game, every part runs at 760 FPS or more with V-Sync off, and nearly all
+frames longer than 10 ms are level loads. The game's own settings hold it lower:
+V-Sync, and `fps_max` in its console.
 
-Other 32-bit Mac games and apps, such as Portal 2, may still start.
-They are not tested here and may be looked at in the future.
+These two are the only games tested so far. Counter-Strike: Source, Half-Life 2 and
+its episodes, and Team Fortress 2 are being worked on:
+[docs/internals.md](docs/internals.md) says what each needs. Other 32-bit Mac games
+and apps, such as Portal 2, may start too.
 
 ## Read this before playing on VAC servers
 
@@ -74,7 +77,8 @@ bin/mac32 selftest gl
 ```
 
 `make` builds the `mac32` engine, the 32-bit runtime libraries in `guest/`, and
-`Mac32.app`. `make install` links the `mac32` command into `~/.local/bin`.
+`Mac32.app`. An app you build yourself starts only on the macOS version you built it
+on, or newer; `MACOSX_DEPLOYMENT_TARGET=15.0 make` allows older ones. `make install` links the `mac32` command into `~/.local/bin`.
 
 ## Play
 
@@ -92,8 +96,8 @@ launcher you can keep in the Dock, and `mac32 logs` follows the game's log.
 ## Game settings and server modes
 
 `configs/cs16` holds a full profile: uncapped frame rate, raw mouse input, modern
-network rates, menu layout fixes, and configs for a server of your own. With the
-game closed, install it with
+network rates, menu layout fixes, and configs for a server of your own. It is not
+part of the download: clone the repository, and with the game closed, install it with
 
 ```bash
 python3 tools/install-cs16-profile.py
@@ -138,7 +142,7 @@ All speed-ups are always on. These are for finding out what causes a problem:
   32-bit code; messages to system objects go through `NSInvocation` with their
   types converted. ARC calls, blocks, categories and `@try`/`@throw` are bridged.
 - **C++.** A 32-bit build of LLVM's libunwind and libc++abi gives programs
-  exceptions and RTTI. The old GNU `std::string` and iostreams are rewritten to
+  exceptions and RTTI, and one of libc++ serves newer programs. The old GNU `std::string` and iostreams are rewritten to
   match GCC 4's memory layout, since old programs build parts of them inline.
 - **Steam.** The game's own 32-bit `libsteam_api` talks to the running 64-bit
   Steam client through mac32, which stands in for each interface. Method slots
@@ -164,7 +168,7 @@ the engine.
 | `patches/` | In-memory changes for specific game builds |
 | `configs/cs16` | Counter-Strike settings, server modes and menu layouts |
 | `tools/` | Generators, tests and benchmarks |
-| `third_party/` | Steamworks interface descriptions (MIT) |
+| `third_party/` | Steamworks interface descriptions and Arm's `pow` (MIT) |
 | `docs/` | How the engine works inside, and a screenshot |
 
 `bin/mac32 selftest gl` checks the engine and its OpenGL code, `make test-x87-any`
@@ -188,7 +192,7 @@ later](COPYING); see [NOTICE](NOTICE).
   [Steamworks.NET](https://github.com/rlabrecque/Steamworks.NET) (MIT); see
   `third_party/README.md`.
 - `third_party/arm/` comes from Arm's optimized-routines (MIT).
-- The guest C++ runtime is built from LLVM libunwind and libc++abi
+- The guest C++ runtime is built from LLVM libunwind, libc++abi and libc++
   (Apache-2.0 with LLVM exception).
 
 Counter-Strike, Half-Life and Steam are trademarks of Valve Corporation; Mac and
