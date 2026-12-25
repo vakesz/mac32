@@ -29,17 +29,26 @@ $(PRESENT): src/present.c
 	  -F/System/Library/PrivateFrameworks -weak_framework SkyLight $< -o $@
 	codesign --force --sign - $@
 
-build/%.o: src/% $(wildcard src/*.h) | build
-	$(CC) $(CFLAGS) -c $< -o $@
+# clang lists the headers each source really includes in a .d file beside its object, so
+# a changed header rebuilds only the files that use it. -MP keeps a deleted header from
+# breaking the next build. An object without its list (built before these rules) is built
+# again; assembly includes nothing and has none.
+DEPFLAGS = $(if $(filter %.s,$<),,-MMD -MP)
+DEPS = $(patsubst %.o,%.d,$(filter-out %.s.o,$(OBJ)))
+$(patsubst %.d,%.o,$(filter-out $(wildcard $(DEPS)),$(DEPS))): FORCE
+-include $(DEPS)
+
+build/%.o: src/% | build
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 # The small library functions as 32-bit machine code.
 src/fastlibc.h: guest/fastlibc.c tools/gen-fastlibc.py patches/bone_math.h patches/water.h $(wildcard third_party/arm/*.h)
 	python3 tools/gen-fastlibc.py > /dev/null
 build/fastlibc.c.o: src/fastlibc.h
 
-build/patches/%.o: patches/% $(wildcard src/*.h patches/*.h) | build
+build/patches/%.o: patches/% | build
 	@mkdir -p build/patches
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 build:
 	mkdir -p build build/patches
@@ -48,7 +57,9 @@ clean:
 	rm -rf build mac32 $(PRESENT) $(APP) dist
 	$(MAKE) -C guest clean
 
-.PHONY: all guest clean
+FORCE:
+
+.PHONY: all guest clean FORCE
 
 # Standalone parity test for patches/goldsrc_particles.c against the real
 # i386 hw.dylib (runs the geometry fast path side by side with the
