@@ -301,7 +301,9 @@ neighbors overlap by one pixel.
 - `patches/source2024_textures.c` makes pages of letters, new textures and the
   search for known drawing states fast. They happen in the middle of play.
 - The campaign saves by itself at every checkpoint, in the middle of play.
-  `patches/source2024_saves.c` writes plain fields itself. `patches/source2024_ground.c`
+  `patches/source2024_saves.c` writes plain fields itself and knows the usual ways to
+  see that a field is empty. `src/steam.c` tells Steam from a thread of its own that a
+  batch of files begins or ends. `patches/source2024_ground.c`
   finds the parts of uneven ground that a shadow or mark touches. Built with
   `make app CC="clang -DCHECK_PATCHES"` (after removing their objects), both also run
   the game's code and report any difference in the log.

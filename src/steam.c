@@ -10,6 +10,7 @@
 // - Callback payloads use #pragma pack(4) on macOS, the same layout in 32 and
 //   64-bit, so they are copied as bytes; only CallbackMsg_t itself is converted.
 #include "steam.h"
+#include <dispatch/dispatch.h>
 #include <dlfcn.h>
 #include <string.h>
 #include <pthread.h>
@@ -869,6 +870,25 @@ static void public_ip(struct hfn *h, uint32_t *args, struct hres *r)
 	r->flags |= F_POP4;
 }
 
+// A game tells Steam when it begins and when it has finished writing files, so the cloud
+// takes them together. Steam's answer takes a millisecond, at every checkpoint of
+// Half-Life 2 in the middle of play, and says only that it was told. So a thread of its
+// own tells it, in the same order, and any other call about files waits for that.
+static dispatch_queue_t files_queue;
+static int about_files(const struct smethod *m, const struct hfn *h, void *fn, void *self, struct hres *r)
+{
+	static dispatch_once_t once;
+	if (strncmp(h->name, "steam:STEAMREMOTESTORAGE", 24)) return 0;
+	dispatch_once(&once, ^{ files_queue = dispatch_queue_create("mac32.steam.files", dispatch_queue_attr_make_with_qos_class(NULL, QOS_CLASS_USER_INITIATED, 0)); });
+	if (strcmp(m->name, "BeginFileWriteBatch") && strcmp(m->name, "EndFileWriteBatch")) {
+		dispatch_sync(files_queue, ^{});
+		return 0;
+	}
+	dispatch_async(files_queue, ^{ ((int (*)(void *))fn)(self); });
+	r->rax = 1;
+	return 1;
+}
+
 static void steam_method(struct hfn *h, uint32_t *args, struct hres *r)
 {
 	const struct smethod *m = h->ctx;
@@ -891,11 +911,12 @@ static void steam_method(struct hfn *h, uint32_t *args, struct hres *r)
 		if (generic) keep_interface(self, args[1], args[2], ver, (g32)r->rax);
 		return;
 	}
+	if (about_files(m, h, fn, self, r)) return;
 	if (m->name[0] == 'F' && on_main_thread() && filtered(m, fn, self, h->name, args, r)) return;
 	int q = on_main_thread() ? question_of(m) : -1;
 	if (q >= 0) { ask_or_remember((enum question)q, fn, m, self, h->name, args, r); return; }
 	if (on_main_thread() && m->name[0] == 'G' && !strcmp(m->name, "GetImageRGBA") && picture_here(self, args, r)) return;
-	if (!strcmp(m->name, "BReleaseSteamPipe") || !strcmp(m->name, "ReleaseUser")) { leave(fn, m, h->name, args, r); return; }
+	if (!strcmp(m->name, "BReleaseSteamPipe") || !strcmp(m->name, "ReleaseUser")) { if (files_queue) dispatch_sync(files_queue, ^{}); leave(fn, m, h->name, args, r); return; }
 	if (!rests(m, fn, self, h->name, args, r)) call_sig(fn, m->sig, h->name, args, r);
 }
 
