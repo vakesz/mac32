@@ -11,6 +11,11 @@ OBJ = $(patsubst patches/%,build/patches/%.o,$(patsubst src/%,build/%.o,$(SRC)))
 
 PRESENT = libmac32present.dylib
 
+# One job for each fast core, unless -j is given. `clean` has to finish before a build starts.
+ifeq ($(filter -j% --jobserver%,$(MAKEFLAGS))$(filter clean,$(MAKECMDGOALS)),)
+MAKEFLAGS += -j$(shell sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || sysctl -n hw.ncpu)
+endif
+
 all: mac32 guest app
 
 guest:
@@ -29,17 +34,29 @@ $(PRESENT): src/present.c
 	  -F/System/Library/PrivateFrameworks -weak_framework SkyLight $< -o $@
 	codesign --force --sign - $@
 
-build/%.o: src/% $(wildcard src/*.h) | build
+# -MMD notes the headers each file includes, so a changed header rebuilds only those.
+# An object with no note yet is rebuilt once. clang writes the note last, hence the touch.
+# The assembly includes nothing.
+DEPS = -MMD -MP -MF $(@:.o=.d)
+build/%.s.o: src/%.s | build
 	$(CC) $(CFLAGS) -c $< -o $@
+build/%.o: src/% build/%.d | build
+	$(CC) $(CFLAGS) $(DEPS) -c $< -o $@
+	@touch $@
 
 # The small library functions as 32-bit machine code.
 src/fastlibc.h: guest/fastlibc.c tools/gen-fastlibc.py patches/bone_math.h patches/water.h $(wildcard third_party/arm/*.h)
 	python3 tools/gen-fastlibc.py > /dev/null
 build/fastlibc.c.o: src/fastlibc.h
 
-build/patches/%.o: patches/% $(wildcard src/*.h patches/*.h) | build
+build/patches/%.o: patches/% build/patches/%.d | build
 	@mkdir -p build/patches
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(DEPS) -c $< -o $@
+	@touch $@
+
+NOTES = $(patsubst %.o,%.d,$(filter-out %.s.o,$(OBJ)))
+$(NOTES): ;
+-include $(NOTES)
 
 build:
 	mkdir -p build build/patches
