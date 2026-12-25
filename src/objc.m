@@ -544,6 +544,23 @@ static int ui_on_main(id target, const char *sel)
 	return 0;
 }
 
+// SDL lets the thread that draws update its context after the window has changed.
+// AppKit stops the program for that: only the main thread may. The main thread may
+// be waiting for the drawing thread, so this one goes on after a moment and the
+// update follows when the main thread is free.
+static void update_context(NSOpenGLContext *context)
+{
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		// not -update of the game's own class, which is what called this
+		void (*update)(id, SEL) = (void (*)(id, SEL))class_getMethodImplementation([NSOpenGLContext class], @selector(update));
+		update(context, @selector(update));
+		dispatch_semaphore_signal(done);
+	});
+	dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC));
+	dispatch_release(done);
+}
+
 // An SDL game hides the pointer with a cursor rectangle that holds a see-through
 // cursor. When the game also puts the pointer back to the middle of the window at
 // every move, the arrow returns although nobody set it. So the pointer is really
@@ -602,6 +619,10 @@ static void call_host(id target, Class super_cls, SEL hsel, const char *selname,
 			r->rax = objc_wrap([NSDate distantPast]);
 			return;
 		}
+	}
+	if (super_cls && !strcmp(selname, "update") && ![NSThread isMainThread] && [target isKindOfClass:[NSOpenGLContext class]]) {
+		update_context(target);
+		return;
 	}
 	if (!strcmp(selname, "makeCurrentContext") && [target isKindOfClass:[NSOpenGLContext class]]) {
 		[(NSOpenGLContext *)target makeCurrentContext];

@@ -99,6 +99,10 @@ the overview.
   see-through cursor. That does not last when the game keeps moving the pointer
   to the middle of its window, so Mac32 hides the pointer itself while it is over
   such a view.
+- SDL updates its OpenGL context on the thread that draws after the window has
+  changed, and AppKit stops a program that does so off the main thread. Mac32
+  hands that update to the main thread and waits for it, 50 ms at most, because
+  the main thread may be waiting for the drawing thread.
 
 ### Steam
 
