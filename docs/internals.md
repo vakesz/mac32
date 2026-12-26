@@ -318,7 +318,9 @@ neighbors overlap by one pixel.
   its other threads, before they are needed; the setting for that is hidden and off, and
   the patch switches it on. Models whose bones the camera's setup needs even earlier are
   done by all threads right before it. The sums for each bone come from
-  `guest/fastlibc.c`.
+  `guest/fastlibc.c`. Half-Life 2 and its episodes note the ground under each walking
+  character in one list meanwhile (`CInput::AddIKGroundContactInfo`), which has no lock
+  of its own, so the patch puts one around it.
 - A 32-bit function returns a float in an x87 register, and Rosetta emulates those. In
   every game but Counter-Strike 1.6 and Half-Life, `src/textfix.c` turns a call of the
   math library whose result is stored at once into a jump to the same sum in SSE2.

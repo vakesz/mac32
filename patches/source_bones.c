@@ -6,6 +6,7 @@
 // the sums for each bone go through calls that return numbers in x87 registers, which
 // Rosetta emulates; guest/fastlibc.c has the same sums without.
 #include "../src/patches.h"
+#include <os/lock.h>
 #include <string.h>
 #include <sys/mman.h>
 
@@ -131,6 +132,20 @@ static int apply_early(struct image *img)
 	return (early.was = patch_take_over(img, "__ZN11CViewRender13OnRenderStartEv", &h_camera)) != 0;
 }
 
+// Half-Life 2 and its episodes note for the server how high the ground is under each
+// character that walks. That is part of the pose, and all go into one list, which has no
+// lock: two threads that make it longer at once write outside of it.
+static g32 note_ground;
+static void t_note_ground(uint32_t *args, struct hres *r)
+{
+	static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+	(void)r;
+	os_unfair_lock_lock(&lock);
+	gcall(note_ground, 4, A(0), A(1), A(2), A(3));
+	os_unfair_lock_unlock(&lock);
+}
+static struct hfn h_note_ground = R("CInput::AddIKGroundContactInfo (mac32 patch)", t_note_ground);
+
 static int apply(struct image *img)
 {
 	static const uint8_t is_on[] = { 0x83, 0x78, 0x30, 0x00, 0x0f, 0x95 };	// cmpl $0, 0x30(%eax); setne
@@ -138,6 +153,8 @@ static int apply(struct image *img)
 	uint8_t *test = setup ? memmem(G2H(setup), 0x30, is_on, sizeof is_on) : NULL;
 	g32 game[FUNCTIONS], ours[FUNCTIONS];
 	if (!test) return 0;
+	static const char note[] = "__ZN6CInput22AddIKGroundContactInfoEiff";
+	if (macho_local_sym(img, note) && !(note_ground = patch_take_over(img, note, &h_note_ground))) return 0;
 	for (int i = 0; i < FUNCTIONS; i++) {
 		game[i] = macho_local_sym(img, functions[i][0]);
 		ours[i] = fastlibc_code_for(functions[i][1], NULL);
