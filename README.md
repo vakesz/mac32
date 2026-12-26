@@ -41,7 +41,7 @@ Planned games are not tested yet. They may start, and so may other 32-bit Mac ga
 Measured with V-Sync off, in a window: 1024x768 for Counter-Strike 1.6 and Half-Life,
 1280x720 for the others.
 
-Game controllers and voice chat input do not work yet.
+Game controllers and voice chat input are not tested yet.
 
 ## Read this before playing on VAC servers
 
