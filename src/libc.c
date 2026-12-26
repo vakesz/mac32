@@ -84,13 +84,17 @@ static void init_sF(g32 a)
 
 // Source links a pair of shaders when it first draws with it, a pause. At the
 // start it links those listed in glbaseshaders_osx.cfg, a file meant to come with
-// the game, but no Half-Life 2 has it. Mac32 brings one (tools/shader-list.py).
+// the game, but no Half-Life 2 and no Portal has it. Mac32 brings one for each
+// (tools/shader-list.py).
 extern int late_shaders;		// gl_special.c
 static FILE *shipped_shader_list(const char *path)
 {
 	static const char list[] = "/glbaseshaders_osx.cfg";
 	size_t n = strlen(path);
-	if (n < sizeof list || strcmp(path + n - (sizeof list - 1), list) || !strstr(path, "/Half-Life 2/")) return NULL;
+	if (n < sizeof list || strcmp(path + n - (sizeof list - 1), list)) return NULL;
+	const char *shipped = strstr(path, "/Half-Life 2/") ? "/Resources/half-life-2-shaders.cfg" :
+		strstr(path, "/Portal/") ? "/Resources/portal-shaders.cfg" : NULL;
+	if (!shipped) return NULL;
 	char own[4096];
 	uint32_t room = sizeof own;
 	if (_NSGetExecutablePath(own, &room)) return NULL;
@@ -99,7 +103,7 @@ static FILE *shipped_shader_list(const char *path)
 		if (!slash) return NULL;
 		*slash = 0;
 	}
-	if (strlcat(own, "/Resources/half-life-2-shaders.cfg", sizeof own) >= sizeof own) return NULL;
+	if (strlcat(own, shipped, sizeof own) >= sizeof own) return NULL;
 	FILE *f = fopen(own, "r");
 	late_shaders = f != NULL;
 	return f;

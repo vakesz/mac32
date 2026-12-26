@@ -13,16 +13,32 @@ makes the slowest parts of these games much faster.
 | Game | State | FPS on an M1 Pro |
 |---|---|---|
 | Counter-Strike 1.6 | Plays online and on your own server | 650 to 960 |
+| Counter-Strike: Condition Zero | Planned | |
+| Counter-Strike: Condition Zero Deleted Scenes | Planned | |
+| Counter-Strike: Source | Plays, needs an [older set of files](docs/internals.md#counter-strike-source) | 85 to 140 |
+| Day of Defeat | Planned | |
+| Day of Defeat: Source | Planned | |
+| Deathmatch Classic | Planned | |
 | Half-Life | The whole single-player game | 760 or more |
+| Half-Life: Blue Shift | Planned | |
+| Half-Life: Opposing Force | Planned | |
+| Half-Life: Source | Planned | |
+| Half-Life Deathmatch: Source | Planned | |
 | Half-Life 2 | The whole campaign runs | 200 to 560 |
 | Half-Life 2: Episode One, Episode Two | The whole campaign runs | 260 to 560 |
 | Half-Life 2: Lost Coast | Runs | 355 |
-| Counter-Strike: Source | Plays, needs an [older set of files](docs/internals.md#counter-strike-source) | 85 to 140 |
+| Half-Life 2: Deathmatch | Planned | |
+| Left 4 Dead | Planned | |
+| Left 4 Dead 2 | Planned | |
+| Portal | The whole game runs | 305 to 485 |
+| Portal 2 | Planned, next | |
+| Ricochet | Planned | |
+| Team Fortress Classic | Planned | |
 | Team Fortress 2 | Plays, needs [older shader files](docs/internals.md#team-fortress-2) | 85 to 105 |
-| Portal | Being worked on | |
-| Other 32-bit Mac games and apps | Not tested, may start | |
 
-Measured with V-Sync off, in a window: 1024x768 for the first two games,
+Planned games are not tested yet. They may start, and so may other 32-bit Mac games.
+
+Measured with V-Sync off, in a window: 1024x768 for Counter-Strike 1.6 and Half-Life,
 1280x720 for the others.
 
 Game controllers and voice chat input do not work yet.
@@ -80,6 +96,12 @@ MOD=hl2 STEAM_APPID=220 mac32 run "Half-Life 2"
 
 Its other parts are in the same folder. Change both values: `episodic` and `380` for
 Episode One, `ep2` and `420` for Episode Two, `lostcoast` and `340` for Lost Coast.
+
+For Portal:
+
+```bash
+MOD=portal STEAM_APPID=400 mac32 run Portal
+```
 
 For Team Fortress 2:
 

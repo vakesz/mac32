@@ -1,5 +1,5 @@
-// Source engine (Half-Life 2 with its episodes and Lost Coast, Counter-Strike: Source,
-// Team Fortress 2): the poses of the characters.
+// Source engine (Half-Life 2 with its episodes and Lost Coast, Portal,
+// Counter-Strike: Source, Team Fortress 2): the poses of the characters.
 //
 // The game can work out the bones of the models it drew in the last frame on its other
 // threads, before the main thread needs them. The setting for that is hidden and off. And
@@ -132,7 +132,7 @@ static int apply_early(struct image *img)
 	return (early.was = patch_take_over(img, "__ZN11CViewRender13OnRenderStartEv", &h_camera)) != 0;
 }
 
-// Half-Life 2 and its episodes note for the server how high the ground is under each
+// Half-Life 2, its episodes and Portal note for the server how high the ground is under each
 // character that walks. That is part of the pose, and all go into one list, which has no
 // lock: two threads that make it longer at once write outside of it.
 static g32 note_ground;
@@ -187,5 +187,6 @@ static int apply(struct image *img)
 BONES(patch_hl2_bones, "c4ee76bdab1847da032bd0a68074171b944cadb97b0a3f4d29b2bac6a8a80e94", "Half-Life 2 (Nov 2024 build)");
 BONES(patch_episodic_bones, "4ba62d1956056474a8f4db1e87a3a2dd352cb87742404c0afd7ad5a34e9e7d52", "Half-Life 2 episodes (Nov 2024 build)");
 BONES(patch_lostcoast_bones, "7ef48902089012a7dd71b52ab96a452c7afa5972567acd236e7a171f57f58f90", "Lost Coast (Nov 2024 build)");
+BONES(patch_portal_bones, "7123b779c90e28f02864d4a86fd38b292f2e4fb28bbbf9278e90bf441982c1af", "Portal (Nov 2024 build)");
 BONES(patch_css2017_bones, "5576b87a955d57294e4a76f0cb7c395af61a01e20f736d72bf596d3b38b436ff", "Counter-Strike: Source (2017 build)");
 BONES(patch_tf2_bones, "c5f4d7a35c029967b81f4d56edd63f8c744c39657fa14879e85c81083d470e81", "Team Fortress 2");

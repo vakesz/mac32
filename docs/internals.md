@@ -294,7 +294,7 @@ neighbors overlap by one pixel.
   tens of milliseconds. At its start Source links the pairs listed in
   `glbaseshaders_osx.cfg` (meant to ship with a game, but these have none) and in
   `glshaders.cfg`, which it writes when it quits. Mac32 hands it
-  `tools/half-life-2-shaders.cfg` as the first one, so a first run is as smooth as
+  `tools/half-life-2-shaders.cfg` (for Portal `tools/portal-shaders.cfg`) as the first one, so a first run is as smooth as
   a later one. The list was collected in all campaign maps. To add pairs, merge a
   `glshaders.cfg` into it with `tools/shader-list.py`.
 - For each listed pair Source also compiles all relatives of its two shaders, 7500 in
@@ -311,6 +311,9 @@ neighbors overlap by one pixel.
   finds the parts of uneven ground that a shadow or mark touches. Built with
   `make app CC="clang -DCHECK_PATCHES"` (after removing their objects), these two and
   `patches/source_bones.c` also run the game's code and report any difference in the log.
+- Before a game is saved or a map loaded, the main thread has its worker threads stop. A
+  worker without work looks for that message only every 100 ms, so each save was a pause.
+  `patches/source_workers.c` (in all Source games) wakes them up for it.
 - The engine looks settings up by name in every frame, through the list of all of them.
   `patches/source_cvars.c` remembers the ones it found until settings are removed.
 - `patches/source_bones.c` (also for Counter-Strike: Source and Team Fortress 2) works
@@ -318,7 +321,7 @@ neighbors overlap by one pixel.
   its other threads, before they are needed; the setting for that is hidden and off, and
   the patch switches it on. Models whose bones the camera's setup needs even earlier are
   done by all threads right before it. The sums for each bone come from
-  `guest/fastlibc.c`. Half-Life 2 and its episodes note the ground under each walking
+  `guest/fastlibc.c`. Half-Life 2, its episodes and Portal note the ground under each walking
   character in one list meanwhile (`CInput::AddIKGroundContactInfo`), which has no lock
   of its own, so the patch puts one around it.
 - A 32-bit function returns a float in an x87 register, and Rosetta emulates those. In
@@ -342,6 +345,13 @@ neighbors overlap by one pixel.
 - Sines, angles, powers and logarithms come from `guest/fastlibc.c`. They are rounded more
   exactly than the host's, so the last bit of a float can differ. Counter-Strike
   1.6 and Half-Life get the host's.
+
+## Portal
+
+- Its libraries in `bin/` are the same files as Half-Life 2's, so all patches for those
+  apply. Only its `client.dylib` and `server.dylib` are its own.
+- Demos of speedruns do not play: they are recorded with older builds, whose
+  objects have other fields. The player's way and shots can be read from them.
 
 ## Team Fortress 2
 
