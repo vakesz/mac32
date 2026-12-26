@@ -1,7 +1,7 @@
 # mac32
 
-Play the original 32-bit Mac versions of **Counter-Strike 1.6** and **Half-Life**
-on current macOS, Apple Silicon included.
+Play the original 32-bit Mac versions of **Counter-Strike**, **Half-Life** and other
+Valve games on current macOS, Apple Silicon included.
 
 macOS stopped running 32-bit apps with Catalina in 2019. mac32 runs them again, and
 makes the slowest parts of these games much faster.
@@ -10,12 +10,17 @@ makes the slowest parts of these games much faster.
 
 ## What works
 
-| Game | State |
-|---|---|
-| Counter-Strike 1.6 | Plays online and on your own server, with sound, raw mouse input and Steam avatars. Usually 650 to 960 FPS on an M1 Pro in a 1024x768 window |
-| Half-Life | The whole single-player game, at 760 FPS or more with V-Sync off |
-| Counter-Strike: Source, Half-Life 2 and its episodes, Team Fortress 2 | Being worked on |
-| Other 32-bit Mac games and apps | Not tested, may start |
+| Game | State | Typical FPS |
+|---|---|---|
+| Counter-Strike 1.6 | Plays online and on your own server | 650 to 960 |
+| Half-Life | The whole single-player game | 760 or more |
+| Half-Life 2, its episodes and Lost Coast | Every map runs | 200 to 560 |
+| Counter-Strike: Source | Plays, needs an [older set of files](docs/internals.md#counter-strike-source) | 85 to 140 |
+| Team Fortress 2 | Plays, needs [older shader files](docs/internals.md#team-fortress-2) | 85 to 105 |
+| Other 32-bit Mac games and apps | Not tested, may start | |
+
+Measured on an M1 Pro with V-Sync off, in a window: 1024x768 for the first two games,
+1280x720 for the others.
 
 Game controllers and voice chat input do not work yet.
 
@@ -64,6 +69,21 @@ MOD=valve mac32 run Half-Life
 
 Both games are in Steam's `Half-Life` folder, which is why the name is the same.
 
+For Half-Life 2:
+
+```bash
+MOD=hl2 STEAM_APPID=220 mac32 run "Half-Life 2"
+```
+
+Its other parts are in the same folder. Change both values: `episodic` and `380` for
+Episode One, `ep2` and `420` for Episode Two, `lostcoast` and `340` for Lost Coast.
+
+For Team Fortress 2:
+
+```bash
+mac32 run "Team Fortress 2"
+```
+
 There is also a ready-made Counter-Strike setup with better mouse, network and menu
 settings, and configs for your own server: see
 [configs/cs16](configs/cs16/README.md).
@@ -98,12 +118,12 @@ It includes no games and no Apple files, and Steam still checks that you own the
 
 mac32 was made by Boris Khesin ([original project](https://github.com/Shagulka/mac32)),
 with [Claude](https://claude.com/claude-code) (Anthropic) as a contributor. This version
-concentrates on Counter-Strike 1.6 and Half-Life.
+concentrates on Valve's games.
 
 Licensed under the [GNU General Public License, version 3 or later](COPYING); see
 [NOTICE](NOTICE). Parts from other projects and their licenses are listed in
 [third_party/README.md](third_party/README.md).
 
-Counter-Strike, Half-Life and Steam are trademarks of Valve Corporation; Mac and
+Counter-Strike, Half-Life, Team Fortress and Steam are trademarks of Valve Corporation; Mac and
 macOS are trademarks of Apple Inc. This project is not made or endorsed by
 either.
