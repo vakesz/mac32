@@ -10,7 +10,7 @@ makes the slowest parts of these games much faster.
 
 ## Supported games
 
-| Game | State | Typical FPS |
+| Game | State | FPS on an M1 Pro |
 |---|---|---|
 | Counter-Strike 1.6 | Plays online and on your own server | 650 to 960 |
 | Half-Life | The whole single-player game | 760 or more |
@@ -22,7 +22,7 @@ makes the slowest parts of these games much faster.
 | Portal | Being worked on | |
 | Other 32-bit Mac games and apps | Not tested, may start | |
 
-Measured on an M1 Pro with V-Sync off, in a window: 1024x768 for the first two games,
+Measured with V-Sync off, in a window: 1024x768 for the first two games,
 1280x720 for the others.
 
 Game controllers and voice chat input do not work yet.
