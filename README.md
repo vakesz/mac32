@@ -1,22 +1,25 @@
 # mac32
 
-Play the original 32-bit Mac versions of **Counter-Strike**, **Half-Life** and other
-Valve games on current macOS, Apple Silicon included.
+Play the original 32-bit Mac versions of **Counter-Strike**, **Half-Life** and
+**Team Fortress 2** on current macOS, Apple Silicon included.
 
 macOS stopped running 32-bit apps with Catalina in 2019. mac32 runs them again, and
 makes the slowest parts of these games much faster.
 
 ![A match on de_nuke, played back at 645 FPS](docs/images/cs16-nuke.jpg)
 
-## What works
+## Supported games
 
 | Game | State | Typical FPS |
 |---|---|---|
 | Counter-Strike 1.6 | Plays online and on your own server | 650 to 960 |
 | Half-Life | The whole single-player game | 760 or more |
-| Half-Life 2, its episodes and Lost Coast | Every map runs | 200 to 560 |
+| Half-Life 2 | The whole campaign runs | 200 to 560 |
+| Half-Life 2: Episode One, Episode Two | The whole campaign runs | 260 to 560 |
+| Half-Life 2: Lost Coast | Runs | 355 |
 | Counter-Strike: Source | Plays, needs an [older set of files](docs/internals.md#counter-strike-source) | 85 to 140 |
 | Team Fortress 2 | Plays, needs [older shader files](docs/internals.md#team-fortress-2) | 85 to 105 |
+| Portal | Being worked on | |
 | Other 32-bit Mac games and apps | Not tested, may start | |
 
 Measured on an M1 Pro with V-Sync off, in a window: 1024x768 for the first two games,
